@@ -11,7 +11,7 @@
 # `environment.systemPackages`.
 #
 # The APKs are GitHub release assets pinned by hash; a version moves
-# by editing the two lines (ARCHITECTURE "Android hosts").
+# by editing the two lines (docs/architecture "Android hosts").
 { lib, pkgs, ... }:
 let
   webviewKiosk = pkgs.fetchurl {

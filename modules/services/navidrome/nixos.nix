@@ -3,14 +3,14 @@
 # Reachable behind caddy at `<fqdn>/music` on whichever network the
 # host names in `expose.web.network`; on a tailscale network that is
 # the node's own MagicDNS name with the tailscale-issued cert (see
-# ARCHITECTURE "Tailnet TLS").
+# docs/architecture "Tailnet TLS").
 #
 # Identity is the tailnet's: Navidrome trusts the user header caddy
 # sets from tailscale's auth daemon (`Tailscale-Login`, the login
 # without its domain) and creates users from it, the first one admin.
 # That trust is only sound if nothing but caddy can reach the
 # listener, so the listener is a unix socket that admits caddy's group
-# and nobody else (ARCHITECTURE "Socket backends") and Navidrome's
+# and nobody else (docs/architecture "Socket backends") and Navidrome's
 # trusted-source list is `@`, its name for "the socket's peer". The
 # Subsonic API (`/music/rest`) ignores the header by design — Subsonic
 # clients carry their own Navidrome credentials — and sits behind the

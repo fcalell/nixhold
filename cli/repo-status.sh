@@ -1,6 +1,6 @@
 # nixhold repo [status]
 #
-# Every checkout on this machine (ARCHITECTURE "nixhold repo"): the
+# Every checkout on this machine (docs/architecture "nixhold repo"): the
 # fleet, then the host's declared repositories, fetched at once and
 # printed one line each — the branch, where it stands against its
 # upstream, the dirty count, or why there is nothing to compare. A

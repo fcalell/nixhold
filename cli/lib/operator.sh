@@ -77,7 +77,7 @@ nh_operator_append_line() {
 #
 # One string wraps the operator identity (keys/operator.age) and, on a
 # fleet that declares an `operatorPassphrase` secret, is the console
-# and sudo password of its NixOS hosts (ARCHITECTURE "One
+# and sudo password of its NixOS hosts (docs/architecture "One
 # passphrase"). age takes a passphrase from the terminal alone, so
 # where the CLI has to hold the string itself — to hash it as well as
 # wrap with it, or to prove it against the hash — it is read once by

@@ -55,7 +55,7 @@ pkgs.writeShellApplication {
     # dd's over it; darwin has no lsblk, and that path is Linux-only.
     util-linux
     # No nixos-rebuild and no nixos-anywhere: a host builds itself
-    # from the forge and is activated from the out path (ARCHITECTURE
+    # from the forge and is activated from the out path (docs/architecture
     # "Where a host is built"), which is the two steps those wrap.
     # `deploy` of an Android host is a converge over adb.
     android-tools

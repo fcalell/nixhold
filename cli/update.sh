@@ -3,7 +3,7 @@
 # The input-refresh workflow (lifecycle L6), runnable from any
 # directory — nh_fleet_root resolves the checkout.
 #   1. the checkout meets the forge (nh_checkout_sync), dirty allowed
-#   2. the pins that have no file yet, written (ARCHITECTURE "Pins")
+#   2. the pins that have no file yet, written (docs/architecture "Pins")
 #   3. the baseline: every host evaluates as the checkout stands
 #   4. nix flake update (flake.lock)
 #   5. every pin resolved against its `latest`; what moved: inputs

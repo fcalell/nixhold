@@ -3,7 +3,7 @@
 #
 # Two entry points, one phase sequence (nh_install_phases), run on the
 # target either way — in place on the installer ISO, or over ssh to
-# one (ARCHITECTURE "Where a host is built"):
+# one (docs/architecture "Where a host is built"):
 #   --remote  drive the install over SSH from any fleet machine. The
 #             target is the fleet installer ISO booted on the machine:
 #             it carries git, nix, disko, nixos-facter and
@@ -618,7 +618,7 @@ nh_install_place_file() {
 
 # nh_install_disk_passphrase <name> -> path of the held fleet
 # passphrase, proved against <name>'s `operatorPassphrase` hash: the
-# string an encrypting host's disk is formatted under (ARCHITECTURE
+# string an encrypting host's disk is formatted under (docs/architecture
 # "Disk encryption is one switch on the shipped layout"). On a fleet
 # that commits a wrap, the held string opens it first, which fills the
 # identity memo every later decrypt in this run reads.
@@ -1034,7 +1034,7 @@ nh_missing_paths() {
 #   2. build — the system closure, as the operator, from the checkout
 #      at its committed HEAD (a Mac that has never switched has no ssh
 #      config to fetch the forge with, so the clone `--repo/--keys`
-#      made is the source; ARCHITECTURE "Where a host is built"), then
+#      made is the source; docs/architecture "Where a host is built"), then
 #      activate as root, with the first-switch /etc refusal handled in
 #      place;
 #   3. secrets verified under /run/agenix, then a second activation so
@@ -1100,7 +1100,7 @@ nh_darwin_install() {
 # `nixhold.services.tailscale.authKeySecret` joins on activation, one
 # without joins by hand exactly once and nothing in the fleet will do
 # it for the operator. So the verb reads the host rather than making
-# the operator work out which case they are in (ARCHITECTURE
+# the operator work out which case they are in (docs/architecture
 # "Walkthrough shape": end with the next command).
 #
 # nix-darwin has no auth-key file at all — modules/services/tailscale/

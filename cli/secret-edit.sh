@@ -235,7 +235,7 @@ nh_secret_provision() {
 		[ -z "$tsnet" ] || [ -f "$(nh_tailnet_client_file "$tsnet")" ] || tsnet=""
 		# The fleet passphrase's hash: the CLI writes it from the string
 		# it holds (or prompts for), and re-wraps the operator identity
-		# with the same string first (ARCHITECTURE "One passphrase").
+		# with the same string first (docs/architecture "One passphrase").
 		oppass="$(printf '%s' "$json" | jq -r --arg n "$name" '.[$n].operatorPassphrase // false')"
 		nh_info "[$idx/$total] $name${desc:+ — $desc}"
 		# The client is opened HERE, for the reason the recipient probes
@@ -476,7 +476,7 @@ nh_secret_edit_one() {
 # nh_secret_passphrase_remint <owner> <name> <target> — `secret edit`
 # on an `operatorPassphrase` secret that exists: a hash has no editor,
 # so the string is prompted for, the operator identity re-wrapped with
-# it, and the hash written in place of the old one (ARCHITECTURE "One
+# it, and the hash written in place of the old one (docs/architecture "One
 # passphrase"). The commit carries both files, and "next" is every
 # host that declares the secret, since the hash is live on each.
 nh_secret_passphrase_remint() {
@@ -510,7 +510,7 @@ nh_secret_passphrase_remint() {
 # nh_secret_passphrase_disks — every host whose disk is formatted under
 # the fleet passphrase (`nixhold.hardware.encrypt`), with the command
 # that moves its LUKS key slot to the new string. The slot lives on
-# the machine, so no verb writes it from here (ARCHITECTURE "One
+# the machine, so no verb writes it from here (docs/architecture "One
 # passphrase"); a host that does not evaluate is named, not skipped.
 nh_secret_passphrase_disks() {
 	local h enc dev

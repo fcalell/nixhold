@@ -2,7 +2,7 @@
 #                                [--target <addr>]
 #
 # Daily verb. Each host builds its own system from the fleet at HEAD's
-# sha on the forge and is activated from the out path (ARCHITECTURE
+# sha on the forge and is activated from the out path (docs/architecture
 # "Where a host is built"; lib/system.sh):
 #   - No name: this machine (nh_deploy_self); a usage error when it
 #     is not a fleet host. --all: every host this machine can

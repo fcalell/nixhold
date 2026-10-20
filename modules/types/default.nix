@@ -33,7 +33,7 @@ let
           Unix sockets the service listens on, by absolute path.
           The service creates the socket itself; to be proxied it
           must admit the proxy's uid and nobody it does not mean —
-          see ARCHITECTURE "Socket backends" for the owner, group
+          see docs/architecture "Socket backends" for the owner, group
           and mode. Names are referenced by `expose.<x>.backend`,
           and may not repeat in `ports`.
         '';
@@ -158,7 +158,7 @@ let
           Require the network's identity mechanism in front of
           this endpoint. On `tailscale` networks that is the node
           identity behind the connection — caddy `forward_auth` to
-          tailscale's nginx-auth daemon, see ARCHITECTURE "Tailnet
+          tailscale's nginx-auth daemon, see docs/architecture "Tailnet
           identity auth". `false` is the explicit opt-out: the
           identity headers are stripped instead, so a backend can
           never see a forged one. `internet` networks have no

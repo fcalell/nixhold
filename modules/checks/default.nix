@@ -1,5 +1,5 @@
 # `nixhold.checks` — what the fleet asserts about its own services,
-# option namespace (ARCHITECTURE "Provisioning": Checks are units
+# option namespace (docs/architecture "Provisioning": Checks are units
 # too).
 #
 # One declaration is one system-scope unit, `nixhold-check-<name>`,

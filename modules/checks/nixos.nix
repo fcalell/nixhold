@@ -1,5 +1,5 @@
 # `nixhold.checks` — NixOS rendering: one system service per check
-# (ARCHITECTURE "Provisioning": Checks are units too).
+# (docs/architecture "Provisioning": Checks are units too).
 #
 # The unit shape is lib/provisioning.nix's, the same retry a checkout
 # unit takes, plus the framework hardening set every unit the

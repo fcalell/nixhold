@@ -1,5 +1,5 @@
 # The Android host: the option surface of a fleet entry whose arch is
-# `aarch64-android` (ARCHITECTURE "Android hosts"). This tree stands
+# `aarch64-android` (docs/architecture "Android hosts"). This tree stands
 # where the NixOS module tree stands for the other platforms, so its
 # names follow one rule: a NixOS name where the concept is the same
 # (`networking.hostName`, `environment.systemPackages`), an `android.*`

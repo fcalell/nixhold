@@ -12,7 +12,7 @@
 #
 # The passphrase route is opened with the string the CLI reads itself,
 # so the same string is then proved against every `operatorPassphrase`
-# ciphertext the fleet declares (ARCHITECTURE "One passphrase"): the
+# ciphertext the fleet declares (docs/architecture "One passphrase"): the
 # console password and the wrap are two artifacts of one string, and
 # nothing but this verb can see them drift.
 #

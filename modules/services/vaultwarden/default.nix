@@ -30,7 +30,7 @@ in
         `dir`: where nixpkgs' daily backup timer (23:00, persistent)
         puts a consistent copy of the vault, a `sqlite3 .backup` of
         the database plus the attachments and RSA keys; published
-        by the framework (ARCHITECTURE "Backups"). Null: no timer.
+        by the framework (docs/architecture "Backups"). Null: no timer.
       '';
     };
 

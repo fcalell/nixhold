@@ -6,7 +6,7 @@
 # with the fleet's outbound key (`identity`, or `identity-<type>` for
 # a forge that cannot take ed25519 — declared here the moment a
 # repository names it), a direnv library that exports that env inside
-# the checkout, and a provisioning unit that clones it (ARCHITECTURE
+# the checkout, and a provisioning unit that clones it (docs/architecture
 # "Provisioning": never at activation, which runs before the
 # network). A declared repository is a checkout: a host that declares
 # none gets none, and hosts share a list by importing one module.
@@ -320,7 +320,7 @@ in
               direnv = direnvEnabled;
             };
 
-          # One unit per repository, per ARCHITECTURE "Provisioning",
+          # One unit per repository, per docs/architecture "Provisioning",
           # rendered by lib/provisioning.nix: the retry that waits for
           # the network, the key and the forge is the same one every
           # provisioning unit takes, and the managed `.envrc` is the

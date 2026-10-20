@@ -1,5 +1,5 @@
 # `nixhold.checks` — darwin rendering: one launchd daemon per check
-# (ARCHITECTURE "Provisioning": Checks are units too).
+# (docs/architecture "Provisioning": Checks are units too).
 #
 # A daemon rather than an agent, because a check is the machine's and
 # not a session's: it runs whether or not the operator is logged in,

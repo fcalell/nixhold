@@ -1,4 +1,4 @@
-# Provisioning units (ARCHITECTURE "Provisioning"): the live state of
+# Provisioning units (docs/architecture "Provisioning"): the live state of
 # a host's nixhold-* units, the operator's checkouts in the user
 # manager and the fleet's `nixhold.checks` in the system one. One
 # read, shared by `status` (its one live line) and `deploy` (after
@@ -30,7 +30,7 @@ nh_provision_err() {
 #
 # Every host runs provisioning units in two managers: the operator's
 # checkouts in the user one, the fleet's `nixhold.checks` in the
-# system one (ARCHITECTURE "Provisioning"). Both are read into one
+# system one (docs/architecture "Provisioning"). Both are read into one
 # result, so both verbs say ok/failed/retrying about either. On NixOS
 # reading a system unit needs no root; on darwin the checks are
 # launchd daemons and only root is shown the system domain, which is

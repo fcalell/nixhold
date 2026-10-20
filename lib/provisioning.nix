@@ -1,4 +1,4 @@
-# One provisioning unit, rendered for both managers (ARCHITECTURE
+# One provisioning unit, rendered for both managers (docs/architecture
 # "Provisioning"). Two consumers: `nixhold.repositories`, one
 # user-scope unit per checkout, and `nixhold.checks`, one system-scope
 # unit per assertion the fleet makes about its services. What they

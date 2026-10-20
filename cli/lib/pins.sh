@@ -1,4 +1,4 @@
-# Pins: upstream releases pinned by a committed manifest (ARCHITECTURE
+# Pins: upstream releases pinned by a committed manifest (docs/architecture
 # "Pins"). The declarations are read off each host's `nixhold.pins`
 # and unioned by name; a pin's file is re-rooted from the flake's
 # store copy to the worktree, since `update` writes it there.

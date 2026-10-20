@@ -1,4 +1,4 @@
-# The pressure floor every NixOS machine stands on (ARCHITECTURE
+# The pressure floor every NixOS machine stands on (docs/architecture
 # "Pressure"): the recovery path keeps its memory, systemd-oomd kills a
 # leaf before the machine thrashes, and builds yield. NixOS-only, and
 # off in a guest: its container unit is a leaf of the machine's

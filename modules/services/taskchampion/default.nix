@@ -30,7 +30,7 @@ in
         `dir`: where a daily timer (23:00, persistent) puts a
         consistent copy of the sync server's state directory,
         client-side ciphertext; published by the framework
-        (ARCHITECTURE "Backups"). Null: no timer.
+        (docs/architecture "Backups"). Null: no timer.
       '';
     };
 

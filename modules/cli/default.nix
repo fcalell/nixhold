@@ -104,7 +104,7 @@ in
 
     # The framework drafts and resolves nothing itself: which
     # assistant, if any, runs here is the fleet's choice
-    # (ARCHITECTURE "nixhold repo").
+    # (docs/architecture "nixhold repo").
     repo = {
       draft = lib.mkOption {
         type = lib.types.nullOr lib.types.path;

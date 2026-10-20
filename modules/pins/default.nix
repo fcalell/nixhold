@@ -1,5 +1,5 @@
 # `nixhold.pins`: upstream artifacts the fleet builds from that no
-# flake input carries (ARCHITECTURE "Pins"). One committed manifest
+# flake input carries (docs/architecture "Pins"). One committed manifest
 # per pin, written by `nixhold update` and read by the module that
 # declares it. Platform-independent: imported by the three baselines
 # and by the operator's home-manager set, whose declarations the home

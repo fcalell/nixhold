@@ -1,7 +1,7 @@
 # nixhold repo push
 #
 # Every checkout on this machine whose current branch is ahead of its
-# upstream and not behind it is pushed there (ARCHITECTURE "nixhold
+# upstream and not behind it is pushed there (docs/architecture "nixhold
 # repo"). The tracking refs are fetched first, so "not behind" is the
 # forge's answer; a diverged branch is refused (pull first) and never
 # forced, and no other branch is touched.

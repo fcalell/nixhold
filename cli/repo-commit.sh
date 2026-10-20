@@ -1,6 +1,6 @@
 # nixhold repo commit
 #
-# A walk over the dirty checkouts on this machine (ARCHITECTURE
+# A walk over the dirty checkouts on this machine (docs/architecture
 # "nixhold repo"): for each, its short status, a yes, then the message
 # in $EDITOR — starting from the draft hook's (programs.nixhold.repo.
 # draft) when one is set. A yes commits the whole tree. A no or an

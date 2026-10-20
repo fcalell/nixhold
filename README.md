@@ -6,9 +6,8 @@ one source of truth. Set identity, network topology, and a host
 roster; the framework wires the system user, home-manager, agenix
 secrets, Caddy/TLS, firewall, cross-host SSH, and an operator CLI.
 
-Status: **pre-v1.** The implemented design is described in
-[ARCHITECTURE.md](./ARCHITECTURE.md); planned work is in
-[ROADMAP.md](./ROADMAP.md); this README is the practical quickstart.
+Status: **pre-v1.** The implemented design is in
+[docs/architecture.md](./docs/architecture.md); this README is the practical quickstart.
 
 ## How a fleet consumes it
 
@@ -181,5 +180,5 @@ pushes.
 - **Profiles** — `nixhold.profiles.{server,desktopLinux,workstationDarwin}`,
   composable / extendable in your own repo.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full design and
-rationale, and [ROADMAP.md](./ROADMAP.md) for what is still planned.
+See [docs/architecture.md](./docs/architecture.md) for the full design and
+rationale.

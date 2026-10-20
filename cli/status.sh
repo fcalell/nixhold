@@ -166,7 +166,7 @@ nh_status_target() {
 }
 
 # nh_status_revision <host> <platform> — the commit the running
-# generation was built from (ARCHITECTURE "Where a host is built"):
+# generation was built from (docs/architecture "Where a host is built"):
 # `system.configurationRevision`, as the host's own version tool
 # prints it. A host that is down, or a Mac read from elsewhere, is a
 # word here.

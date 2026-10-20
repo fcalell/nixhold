@@ -1,7 +1,7 @@
-# Checkouts (ARCHITECTURE "nixhold repo"): the fleet checkout and every
+# Checkouts (docs/architecture "nixhold repo"): the fleet checkout and every
 # declared repository on this machine, each meeting its forge, and the
 # offers a refusal makes on a terminal. The fleet verbs sync the fleet
-# checkout with the same function (ARCHITECTURE "Where a host is
+# checkout with the same function (docs/architecture "Where a host is
 # built").
 
 # nh_checkouts — "<name>\t<path>" per checkout on this machine, the

@@ -23,13 +23,13 @@ worst=0
 legacy=0
 for p in "$sdir/shared" "$sdir/hosts"; do
 	[ -d "$p" ] || continue
-	echo "VIOLATION: $p is the pre-fleet-key layout — 'git mv $p/<host-or-name> …' per the migration in ARCHITECTURE (Secrets), then 'nixhold secret rekey'"
+	echo "VIOLATION: $p is the pre-fleet-key layout — 'git mv $p/<host-or-name> …' per docs/procedures/migrate-fleet-key.md, then 'nixhold secret rekey'"
 	legacy=1
 	worst=3
 done
 for f in "$sdir"/*.recipients "$sdir"/*/*.recipients; do
 	[ -e "$f" ] || continue
-	echo "VIOLATION: $f is a recipient sidecar — recipient sets no longer vary per secret ('git rm' it; see the migration in ARCHITECTURE)"
+	echo "VIOLATION: $f is a recipient sidecar — recipient sets no longer vary per secret ('git rm' it; see docs/procedures/migrate-fleet-key.md)"
 	legacy=1
 	worst=3
 done

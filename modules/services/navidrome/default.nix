@@ -50,7 +50,7 @@ in
         `dir`: where Navidrome's own nightly backup (23:00, the last
         seven kept) puts a consistent copy of its database, which is
         everything but the music: users, play counts, playlists,
-        stars; published by the framework (ARCHITECTURE "Backups").
+        stars; published by the framework (docs/architecture "Backups").
         Null: no backups.
       '';
     };

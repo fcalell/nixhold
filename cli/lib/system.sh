@@ -1,4 +1,4 @@
-# Where a host is built (ARCHITECTURE "Where a host is built"): the
+# Where a host is built (docs/architecture "Where a host is built"): the
 # fleet at a pushed commit, fetched and built by the target as the
 # operator, activated as root from the out path. The operator's
 # machine instantiates nothing for another machine, and nothing but

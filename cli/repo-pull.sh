@@ -1,6 +1,6 @@
 # nixhold repo pull
 #
-# Every checkout on this machine meets its forge (ARCHITECTURE "nixhold
+# Every checkout on this machine meets its forge (docs/architecture "nixhold
 # repo"): fetched at once, then each synced the way the fleet verbs
 # sync the fleet (nh_checkout_sync), dirty allowed — the ones behind
 # fast-forward, and a refusal comes with its offer on a terminal

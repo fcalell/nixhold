@@ -3,7 +3,7 @@
 # Reachable behind caddy at `<fqdn>/vault` on whichever network the
 # host names in `expose.web.network`; on a tailscale network that is
 # the node's own MagicDNS name with the tailscale-issued cert (see
-# ARCHITECTURE "Tailnet TLS").
+# docs/architecture "Tailnet TLS").
 #
 # The env secret (ADMIN_TOKEN argon2id + SMTP_*) is declared with
 # required = false and wired only once it is `active` (its ciphertext

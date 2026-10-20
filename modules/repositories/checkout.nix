@@ -1,7 +1,6 @@
-# The script one checkout provisioning unit runs (ARCHITECTURE
+# The script one checkout provisioning unit runs (docs/architecture
 # "Provisioning"). A function of the repository alone, so
-# checks/repositories-script.nix runs the same script against a local
-# origin that a fleet host runs against its forge.
+# the same script runs against any origin, local or a forge.
 #
 # Exit 0 is done; any other exit is "not yet" and the unit retries (the
 # network, the key, the forge: each is a retry, never a silent skip).

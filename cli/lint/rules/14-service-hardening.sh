@@ -2,7 +2,7 @@
 # hardening set.
 #
 # `inputs.nixhold.lib.hardening` is one serviceConfig block a unit
-# merges (ARCHITECTURE "One hardening set"); a unit written without
+# merges (docs/architecture "One hardening set"); a unit written without
 # it runs open, and the third copy of the block was how the set came
 # to exist. Which units are ours is read from where they are
 # defined: `options.systemd.services.definitionsWithLocations` names

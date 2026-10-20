@@ -1,6 +1,6 @@
 # mkFleet — single forker-facing entrypoint.
 #
-# Signature locked in ARCHITECTURE "Fleet contract — mkFleet":
+# Signature locked in docs/architecture "Fleet contract — mkFleet":
 #   { inputs, identity, networks, hosts, sync ? { }, layout ? { } }
 #
 # Reads no files from disk (principle 14). Dispatches per arch

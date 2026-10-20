@@ -1,4 +1,4 @@
-# nixhold deploy — the Android branch (ARCHITECTURE "Android hosts").
+# nixhold deploy — the Android branch (docs/architecture "Android hosts").
 # Sourced by deploy.sh.
 #
 # An Android host has no closure. Its build product is the plan —

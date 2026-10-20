@@ -1,4 +1,4 @@
-# Rule: every pin (ARCHITECTURE "Pins") has one declaration across the
+# Rule: every pin (docs/architecture "Pins") has one declaration across the
 # fleet, a file inside the checkout that exists in the worktree and is
 # tracked by git, and a file that parses with a `.version`. The
 # declaration evaluates with the file absent (that is what lets

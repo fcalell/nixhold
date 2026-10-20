@@ -4,7 +4,7 @@
 # `pathPrefix`) collapse into a single vhost with multiple handle
 # blocks.
 #
-# Addressing depends on network type (see ARCHITECTURE "Tailnet
+# Addressing depends on network type (see docs/architecture "Tailnet
 # TLS"):
 #   - tailscale → FQDN is the node's own MagicDNS name
 #     (`<host>.<magicDnsSuffix>`); `subdomain` is rejected, services
@@ -12,7 +12,7 @@
 #     a systemd oneshot + weekly timer, reloaded via a path unit.
 #   - internet  → FQDN is `<subdomain>.<domain>`; TLS via caddy ACME.
 #
-# Auth follows the network type (see ARCHITECTURE "Tailnet identity
+# Auth follows the network type (see docs/architecture "Tailnet identity
 # auth"): a tailscale endpoint with `auth = true` (the default) gets a
 # `forward_auth` to tailscale's nginx-auth daemon, which resolves the
 # source address to a tailnet login and copies the identity headers to
@@ -20,7 +20,7 @@
 # network, which has no identity mechanism yet — strips those same
 # headers on the way in, so a backend can never see a forged one.
 #
-# Auto-activates from data — no enable knob, per ARCHITECTURE
+# Auto-activates from data — no enable knob, per docs/architecture
 # "infra activation: auto from declared data". A host with zero
 # HTTP endpoints does not start caddy; the auth daemon likewise
 # activates only when an authenticated endpoint exists.

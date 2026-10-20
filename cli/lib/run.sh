@@ -142,7 +142,7 @@ nh_clone_fleet() {
 }
 
 # nh_reexec_at_fleet_pin <fleet-root> [verb arg…] — hand the rest of
-# this run to the CLI this fleet pins, per ARCHITECTURE "The installing
+# this run to the CLI this fleet pins, per docs/architecture "The installing
 # CLI is the fleet's".
 #
 # A bare machine is always reached by a CLI from somewhere other than
@@ -409,7 +409,7 @@ nh_clone_key_src() {
 # so the command is exported up front rather than by nh_repo_git: from
 # the clone on, every evaluation and build in this process, a
 # subshell, or the pinned CLI the run is handed to reaches the forge
-# with the same key (ARCHITECTURE "The clone credential is the
+# with the same key (docs/architecture "The clone credential is the
 # `identity` key"). A command already set is kept: the pinned CLI
 # inherits its parent's, whose key stays in place while the child
 # runs, and an operator's own wins. A pinned CLI that inherits none

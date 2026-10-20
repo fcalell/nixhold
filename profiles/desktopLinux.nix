@@ -12,7 +12,7 @@
 #
 # Every scalar here is `mkDefault`: a host overrides the one option
 # rather than opting out of the profile. Lists merge at normal
-# priority (ARCHITECTURE "Profiles").
+# priority (docs/architecture "Profiles").
 {
   config,
   inputs,
