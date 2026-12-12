@@ -192,11 +192,14 @@ Notable shapes:
   root. The ceiling is the target disk; RAM only holds the
   evaluator.
 - **`host add` ends in the install question; `host install` is the
-  reformat.** The install picker lists every host the machine can
-  install (NixOS hosts; a darwin host only on that Mac) plus "new
+  reformat.** The install picker lists every host whose install route
+  this machine can run (a NixOS host's ISO route anywhere, a WSL
+  host's tarball on Linux, a darwin host on that Mac) plus "new
   host…", which hands off to `host add` — whose own last step is the
-  install question. Darwin `host install <mac>` auto-dispatches from
-  arch and runs locally.
+  install question. `host install` reads the route from the host
+  (a guest of a machine, an Android device, darwin, `wsl.enable`, or
+  the ISO) and refuses a guest and an Android host, which install
+  nothing, and a route this machine cannot run.
 - **Generated files are committed by the verb that generated
   them, on every machine.** Roster entry and its `disk`, host
   pubkeys, the operator identity, the fleet key, `keys/login.pub`,
@@ -363,9 +366,30 @@ nixos-facter and pins the forge's host keys. nixos-anywhere and its
 kexec image are not used: that image ships no git,
 and a target that cannot clone cannot build here.
 
-**Android** is the closed exception: a Shield runs no Nix, so its
-plan is built on the seat and converged over adb (see "Android
-hosts").
+**A WSL host's first system is built on the seat.** A host with
+NixOS-WSL's `wsl.enable` (the `workstationWsl` profile sets it) has no
+disk and no installer to boot: Windows imports the distro from a
+file. So `host install` of one runs on a Linux machine and makes that
+file. Order: the steps the ISO route takes before it writes a machine,
+in the same code (the tailnet re-mint → the required-secret walk →
+host key and fleet key staged → commit and push of
+`keys/hosts/<host>.pub` and any minted secret) → `nix build` of
+`nixosConfigurations.<host>.config.system.build.tarballBuilder` as
+the operator → that builder as root, with the staged tree as
+`--extra-files`, writes `<host>.wsl` in the working directory. The
+operator creates the file 0600 first, since the builder keeps an
+existing file's owner and mode, and the system is unpacked in
+`/var/tmp` rather than the RAM-backed `/tmp`. The verb then prints
+the Windows command that imports the file; the file holds the fleet
+key in plaintext, so every copy is deleted after the import. The
+distro joins the tailnet on its first start and is reached by ssh
+there. From then on it is a NixOS host like any other: `deploy` runs
+`nix build` on the distro, over ssh (in place when run on it), from
+the forge at the pushed sha.
+
+**Android** is built on the seat on every deploy, not only the
+first: a Shield runs no Nix, so its plan is built where the operator
+is and converged over adb (see "Android hosts").
 
 Turned down for this (see "Rejected"): `nixos-rebuild
 --build-host`, `nix build --eval-store auto --store ssh-ng://`, and

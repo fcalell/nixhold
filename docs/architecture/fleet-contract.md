@@ -18,7 +18,7 @@ Rules:
 
 - The forker owns the heavy inputs. The template declares every
   root input nixhold declares (nixpkgs, home-manager, nix-darwin,
-  agenix, disko, nixos-hardware) and rebinds each
+  agenix, disko, nixos-hardware, nixos-wsl) and rebinds each
   with `inputs.nixhold.inputs.<x>.follows`, so the fleet's lock is
   the only lock that builds anything: nixhold's own `flake.lock`
   feeds its checks and devShell and nothing else. `nixhold update`
@@ -31,8 +31,11 @@ Rules:
   `specialArgs` = `{ inputs, identity, fleet, hostname }`.
 - Dispatch is per arch family: separate NixOS, Darwin and Android
   builders, no `isDarwin` branching inside one builder. Android is
-  the third family (see "Android hosts"); a fourth (WSL, BSD) is
-  one more builder + output namespace.
+  the third family (see "Android hosts"); a fourth (BSD) is one more
+  builder + output namespace. WSL is no family: a NixOS-WSL distro is
+  a NixOS host, built by the NixOS builder. The NixOS baseline imports
+  NixOS-WSL's module on every NixOS host, inert until `wsl.enable`,
+  which the `workstationWsl` profile sets.
 - Outputs: `nixosConfigurations`, `darwinConfigurations`,
   `androidConfigurations.<system>` (keyed by the seat that builds
   the plan, see "Android hosts"), plus
@@ -73,7 +76,7 @@ Rules:
 
 Framework flake outputs: `lib.mkFleet`, `nixosModules.nixhold`,
 `darwinModules.nixhold`, `androidModules.nixhold`,
-`profiles.{server,desktopLinux,workstationDarwin,kiosk,mobile}`,
+`profiles.{server,desktopLinux,workstationWsl,workstationDarwin,kiosk,mobile}`,
 `modules.services.<platform>.*`, `modules.infra.*`,
 `apps.<sys>.nixhold`, `templates.default`, `formatter`, `checks`.
 

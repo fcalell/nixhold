@@ -108,16 +108,18 @@ done < <(printf '%s' "$view" | jq -r '
   | "\($m) grants \(.[0].device) to \(map(.guest) | join(" and ")) — a sound card has one owner"')
 
 # A guest its machine left behind. Nothing in a guest's own entry says
-# it was one, so the shape is what identifies it: a NixOS host no
-# machine names, with no roster `disk` and no disko layout of its own,
-# so no partition table, no loader, nothing `host install` could write.
+# it was one, so the shape is what identifies it: a host whose install
+# route is the ISO's (nh_install_route: no machine names it, and it is
+# no WSL distro) with no roster `disk` and no disko layout of its own,
+# so no partition table, no loader, nothing `host install` could
+# write. A host that does not evaluate stops the rule: its route is
+# unknown, and rule 01 names the host.
 while IFS= read -r h; do
 	[ -n "$h" ] || continue
-	[ -z "$(nh_host_machine "$h")" ] || continue
+	route="$(nh_install_route "$h")" || exit 2
+	[ "$route" = "iso" ] || continue
 	[ -z "$(nh_host_field "$h" disk)" ] || continue
-	# An eval that fails is rule 01's finding, not this one's.
-	own="$(nix eval --json --no-warn-dirty "$root#nixosConfigurations.$h.config.disko.devices.disk" \
-		--apply 'd: d != { }' 2>/dev/null)" || own="true"
+	own="$(nh_host_eval "$h" nixos disko.devices.disk | jq 'length > 0')" || exit 2
 	[ "$own" = "false" ] || continue
 	fail "$h is a NixOS host that no machine names as a guest, carries no 'disk' and declares no disko layout of its own — nothing could install or boot it. A guest whose machine left the roster looks exactly like this: name it under a machine's 'guests', give it a 'disk', or 'nixhold host remove $h'"
 done < <(nh_hosts nixos | cut -d' ' -f1)

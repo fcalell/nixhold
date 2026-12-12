@@ -109,6 +109,48 @@ nh_host_machine() {
 	nh_fleet_view | jq -r --arg h "$1" '.machineOf[$h] // empty'
 }
 
+# nh_install_route <host> — how <host> comes into being, one of a
+# closed set every caller reads:
+#   guest    a container of another host: its machine's deploy starts it
+#   android  a device converged over adb: deploy is its first contact
+#   darwin   a Mac activated in place, from the Mac itself
+#   wsl      a NixOS-WSL distro (`wsl.enable`): a tarball Windows imports
+#   iso      any other NixOS host: imaged from the fleet installer
+# Non-zero when the host is not in the fleet or does not evaluate.
+nh_install_route() {
+	local host="$1" platform wsl
+	if [ -n "$(nh_host_machine "$host")" ]; then
+		printf 'guest'
+		return 0
+	fi
+	platform="$(nh_host_platform "$host")" || return 1
+	case "$platform" in
+		android | darwin) printf '%s' "$platform" ;;
+		nixos)
+			wsl="$(nh_host_eval "$host" nixos wsl.enable)" || return 1
+			if [ "$wsl" = "true" ]; then printf 'wsl'; else printf 'iso'; fi
+			;;
+	esac
+}
+
+# nh_install_seat <route> — the kernel (`uname -s`) of the machine a
+# route's install runs on: a Mac activates itself, a WSL tarball's
+# builder runs nixos-install. Empty for a route that runs from any
+# machine (the ISO's, local or over ssh) or that installs nothing.
+nh_install_seat() {
+	case "$1" in
+		darwin) printf 'Darwin' ;;
+		wsl) printf 'Linux' ;;
+	esac
+}
+
+# nh_install_here <route> — whether this machine can run the route.
+nh_install_here() {
+	local seat
+	seat="$(nh_install_seat "$1")"
+	[ -z "$seat" ] || [ "$seat" = "$(uname -s)" ]
+}
+
 # nh_host_guests <machine> — the guests <machine> names, one per line.
 nh_host_guests() {
 	nh_fleet_view | jq -r --arg h "$1" '.hosts[$h].guests // {} | keys[]'

@@ -23,15 +23,16 @@ Concepts, not filesystem (principle 14):
   modules keep the older shape (no options unless imported).
 - **Profiles (layer 2)** are opinionated host-kind bundles: import
   service/infra modules, set defaults. Shipped:
-  `server`, `desktopLinux`, `workstationDarwin`, and for Android
-  hosts `kiosk` and `mobile` (matching the author's host kinds; see
+  `server`, `desktopLinux`, `workstationWsl`, `workstationDarwin`,
+  and for Android hosts `kiosk` and `mobile` (matching the author's
+  host kinds; see
   "Android hosts"). Forkers compose their own by importing
   module values; multiple profiles compose via
   `{ imports = [ ... ]; }`. Everything profile-set is overridable
   in the host file. A profile owns the seat of its host kind and
   names no application: `desktopLinux` is the graphical seat end
   to end — graphics, pipewire + rtkit, the portal service, polkit,
-  NetworkManager, nix-ld, the FIDO2 token's udev rules, and the
+  NetworkManager, the FIDO2 token's udev rules, and the
   toolkit wayland variables PAM exports (`NIXOS_OZONE_WL`, the
   GDK/Qt/SDL backends), because a variable set in a compositor
   config reaches that compositor's children and nothing else. The
@@ -39,6 +40,16 @@ Concepts, not filesystem (principle 14):
   goes with it, `XDG_CURRENT_DESKTOP`, the file manager, fonts and
   the tool belt are the fleet's, in the host module that carries the
   compositor; `allowUnfree` is a fleet policy, set in the fleet.
+  `workstationWsl` is the same workstation with no seat, as a
+  NixOS-WSL distro: it sets `wsl.enable`, and the framework does the
+  rest (no hardware report, the operator as the login user, sudo
+  still asking). On such a host WSL owns the link and the kernel:
+  NixOS-WSL switches the firewall's unit off, so the host filters
+  nothing itself, and under WSL's mirrored networking its sshd
+  listens on the Windows machine's LAN addresses as well as the
+  tailnet, behind Windows' firewall alone. The two share
+  `profiles/workstationLinux.nix` (ssh, tailscale, store hygiene,
+  nix-ld, git), which the flake does not export.
   `workstationDarwin` carries the mac equivalent: Touch ID on
   `sudo_local` (the darwin half of "Sudo asks") and zsh. `server`
   is the headless box: documentation off, fwupd off, networkd with
@@ -153,7 +164,7 @@ all `mkDefault` unless named:
 | git signing | `programs.git.signing = { format = "ssh"; key = "~/.ssh/identity.pub"; }`, gated on `identity.active` + `programs.git.enable`. Named, never automatic: `signByDefault` stays off, so `git commit -S` signs and a plain commit does not (see "Signing is opt-in") |
 | global env | `nixhold.secrets.env` (fleet scope) sourced into every login shell of the operator, both platforms, gated on `env.active` (see Repositories & env) |
 | forge ssh | one matchBlock per distinct forge host derived from `nixhold.repositories.*.url`, plus github.com for the fleet repo itself whenever `layout.repoUrl` is set — `IdentityFile ~/.ssh/identity`, `IdentitiesOnly`, no `User`, `ConnectTimeout 10` and `ServerAliveInterval 15`. The two timeouts make a forge that stops answering fail a fetch or push in under a minute. Without them the connection waits out the kernel's SYN retries, or forever once connected, and the CLI's background fetches show nothing while they wait. The installer's clone command carries the same two |
-| sudo | nothing. `wheel` membership is the whole grant; the framework writes no `security.sudo.extraRules`, so sudo asks for the operator's password like it does on any NixOS box (see "Sudo asks") |
+| sudo | `security.sudo.wheelNeedsPassword = true`, stated so no imported module's default (NixOS-WSL's is off) can lower it. `wheel` membership is the whole grant; the framework writes no `security.sudo.extraRules`, so sudo asks for the operator's password (see "Sudo asks") |
 | store hygiene | every shipped profile runs weekly `nix.gc` (`--delete-older-than 14d`) and `nix.optimise`; on darwin with the explicit launchd interval `nix.gc.automatic` needs |
 
 **Sudo asks.** The login key activates closures; a password on

@@ -27,8 +27,9 @@
 #      are minted; on every later one those ciphertexts already exist
 #      (both are fleet-scoped) and every host reads them with the one
 #      fleet key, so nothing is minted and nothing is rekeyed.
-#   5. Ask "install now?": this machine (on the ISO, or a Mac), over
-#      ssh to an address, or later. --install <addr> answers it. An
+#   5. Ask "install now?": this machine (on the ISO, or a Mac), a WSL
+#      host's tarball (on Linux), over ssh to an address, or later.
+#      --install <addr> answers it. An
 #      Android host is never installed: `nixhold deploy` is its
 #      first contact.
 # What this verb wrote is committed before the install starts; on the
@@ -145,6 +146,7 @@ EOF
 			"nixhold.profiles.server" \
 			"nixhold.profiles.workstationDarwin" \
 			"nixhold.profiles.desktopLinux" \
+			"nixhold.profiles.workstationWsl" \
 			"nixhold.profiles.kiosk" \
 			"nixhold.profiles.mobile") \
 		"(forker-authored — type custom name)")" || profile=""
@@ -326,25 +328,27 @@ EOF
 	nh_push_if_installer "$root"
 	nh_ok "$name is in the fleet"
 
-	if [ -n "$machine" ]; then
-		if [ -n "$install_target" ]; then
-			nh_warn "--install ignored: a guest is not installed"
-		fi
-		nh_info "next: nixhold deploy $machine  (builds and starts $name; its ssh host pubkey is recorded then)"
-		return 0
-	fi
-	nh_add_install_question "$name" "$arch" "$install_target"
+	nh_add_install_question "$name" "$install_target"
 }
 
-# nh_add_install_question <name> <arch> [addr] — the walk's last step:
-# install now, or say how to later. The choices are the install entry
-# points that exist from HERE: in place on the ISO (NixOS) or on this
-# Mac (darwin), over ssh to a booted installer, or not yet.
+# nh_add_install_question <name> [addr] — the walk's last step: install
+# now, or say how to later. The choices are the ways the host's route
+# (nh_install_route) can run from HERE: in place on the ISO, on this
+# Mac, a WSL host's tarball on this Linux machine, over ssh to a booted
+# installer, or not yet. A guest and an Android host install nothing:
+# the walk names the deploy that brings them up.
 nh_add_install_question() {
-	local name="$1" arch="$2" addr="${3:-}" root choice
+	local name="$1" addr="${2:-}" root choice route machine
 	root="$(nh_fleet_root)" || return 1
-	case "$arch" in
-		*-android)
+	route="$(nh_install_route "$name")" || return 2
+	case "$route" in
+		guest)
+			[ -z "$addr" ] || nh_warn "--install ignored: a guest is not installed"
+			machine="$(nh_host_machine "$name")"
+			nh_info "next: nixhold deploy $machine  (builds and starts $name; its ssh host pubkey is recorded then)"
+			return 0
+			;;
+		android)
 			nh_info "next: nixhold deploy $name  (with network debugging on and the device on this LAN, or attached over USB)"
 			return 0
 			;;
@@ -355,20 +359,24 @@ nh_add_install_question() {
 		return $?
 	fi
 	local later
-	case "$arch" in
-		*-darwin) later="nixhold host install $name  (on the Mac itself)" ;;
-		*) later="nixhold host install $name --remote root@<ip>  (a target booted from the fleet ISO or any installer)" ;;
+	case "$route" in
+		darwin) later="nixhold host install $name  (on the Mac itself)" ;;
+		wsl) later="nixhold host install $name  (on a Linux machine: it writes $name.wsl for Windows to import)" ;;
+		iso) later="nixhold host install $name --remote root@<ip>  (a target booted from the fleet ISO or any installer)" ;;
 	esac
 	if ! nh_tty; then
 		nh_info "next: $later"
 		return 0
 	fi
 	local options=()
-	case "$arch" in
-		*-darwin)
-			[ "$(uname -s)" = "Darwin" ] && options+=("this Mac, now")
+	case "$route" in
+		darwin)
+			nh_install_here "$route" && options+=("this Mac, now")
 			;;
-		*)
+		wsl)
+			nh_install_here "$route" && options+=("its tarball, here, now")
+			;;
+		iso)
 			nh_installer_env && options+=("this machine, now (erases its disk)")
 			options+=("over ssh to a booted installer")
 			;;
@@ -376,7 +384,7 @@ nh_add_install_question() {
 	options+=("later")
 	choice="$(gum choose --header "Install $name?" "${options[@]}")" || choice="later"
 	case "$choice" in
-		"this Mac, now" | "this machine, now"*)
+		"this Mac, now" | "this machine, now"* | "its tarball"*)
 			cmd_host_install "$name"
 			;;
 		"over ssh"*)

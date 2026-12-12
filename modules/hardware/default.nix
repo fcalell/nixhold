@@ -15,8 +15,10 @@
 #     wants anything else declares `disko.devices` in its own module
 #     and leaves `disk` null; install then formats what that names.
 #   Neither applies to a guest (a host some machine's roster entry
-#   names under `guests`): a container has no disk and no hardware to
-#   report, so both default off there.
+#   names under `guests`) or to a WSL distro (`wsl.enable`): a
+#   container has no disk and no hardware to report, and a distro's
+#   machine is Windows': the report defaults off there, and a `disk`
+#   on a WSL host's roster entry is refused.
 #   - the facter report, `nixhold.hardware.facterReport` — defaults to
 #     `<layout.hostsDir>/<host>/facter.json`, a computed subpath like
 #     every layout default; install writes it there. Until the file
@@ -27,7 +29,10 @@
 #     assertion only trips on a plain rebuild of an un-installed host.
 #
 # The `hardware.facter` option set ships in nixpkgs; the disko module
-# comes from the framework's own input, so no operator import.
+# and NixOS-WSL's come from the framework's own inputs, so no operator
+# import. NixOS-WSL's module renders nothing until `wsl.enable`, which
+# a profile sets; imported here, the option is declared on every
+# NixOS host, so the CLI reads it like any other.
 {
   config,
   lib,
@@ -53,7 +58,10 @@ let
   };
 in
 {
-  imports = [ inputs.nixhold.inputs.disko.nixosModules.disko ];
+  imports = [
+    inputs.nixhold.inputs.disko.nixosModules.disko
+    inputs.nixhold.inputs.nixos-wsl.nixosModules.default
+  ];
 
   options.nixhold.hardware.encrypt = lib.mkOption {
     type = lib.types.bool;
@@ -85,7 +93,7 @@ in
   config = lib.mkMerge [
     {
       nixhold.hardware.facterReport = lib.mkDefault (
-        if fleet.selfName == null || isGuest then
+        if fleet.selfName == null || isGuest || config.wsl.enable then
           null
         else
           config.nixhold.layout.hostsDir + "/${fleet.selfName}/facter.json"
@@ -158,6 +166,18 @@ in
             nixhold.hardware.encrypt shapes the shipped layout, which this host
             does not use: a guest has no disk, and a host with its own
             `disko.devices` declares its `luks` content there.
+          '';
+        }
+      ];
+    })
+    (lib.mkIf (config.wsl.enable && disk != null) {
+      assertions = [
+        {
+          assertion = false;
+          message = ''
+            This host is a WSL distro (`wsl.enable`) and its roster entry
+            names a `disk`: a distro's disk is Windows', so the shipped
+            layout has nothing to format. Remove `disk` from the entry.
           '';
         }
       ];

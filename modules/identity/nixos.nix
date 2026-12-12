@@ -69,4 +69,15 @@ in
   };
 
   programs.zsh.enable = lib.mkDefault true;
+
+  # "Sudo asks", stated rather than left to NixOS's default: NixOS-WSL
+  # defaults it off at mkDefault (and then trusts its default user in
+  # the nix daemon), which outranks the option's own default. Normal
+  # priority, so it holds on a WSL distro as on any NixOS host.
+  security.sudo.wheelNeedsPassword = true;
+
+  # A WSL distro logs in as the operator, the account declared above;
+  # NixOS-WSL's own declaration of that user merges into it. Read only
+  # under `wsl.enable`.
+  wsl.defaultUser = lib.mkDefault identity.username;
 }

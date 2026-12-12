@@ -28,6 +28,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixhold.inputs = {
       nixpkgs.follows = "nixpkgs";
       nix-darwin.follows = "nix-darwin";
@@ -35,6 +39,7 @@
       agenix.follows = "agenix";
       disko.follows = "disko";
       nixos-hardware.follows = "nixos-hardware";
+      nixos-wsl.follows = "nixos-wsl";
     };
   };
 

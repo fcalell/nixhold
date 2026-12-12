@@ -19,6 +19,11 @@ authored nor imported by the operator:
   to `<layout.hostsDir>/<host>/facter.json`, a computed subpath like
   every layout default; install writes it there.
 
+A WSL host (`wsl.enable`) has neither: its machine is Windows', so
+`facterReport` defaults to null there as on a guest, a `disk` in its
+roster entry is refused by an assertion, and its install makes a
+tarball for Windows to import (see "Where a host is built").
+
 **Disk encryption is one switch on the shipped layout.**
 `nixhold.hardware.encrypt = true` in a host's module puts the root
 partition inside LUKS2 (`/dev/mapper/root`, discards allowed so the

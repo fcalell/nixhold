@@ -28,6 +28,11 @@
     };
 
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -96,6 +101,7 @@
         server = ./profiles/server.nix;
         workstationDarwin = ./profiles/workstationDarwin.nix;
         desktopLinux = ./profiles/desktopLinux.nix;
+        workstationWsl = ./profiles/workstationWsl.nix;
         # Android hosts, by use rather than by device: a screen the
         # fleet owns, and a person's phone or tablet.
         kiosk = ./profiles/kiosk.nix;

@@ -2,43 +2,24 @@
 #
 # Hostkind shape: operator's daily-driver Linux box. The seat end to
 # end — graphics, audio, portals, polkit, the toolkit wayland
-# variables PAM exports, NetworkManager, nix-ld, the FIDO2 token —
-# and no application: the compositor, the session entry that launches
-# it, the portal that goes with it, the file manager, fonts and tools
-# are the fleet's, in the host module that carries the compositor.
-# Pulls in openssh + tailscale so the desktop is reachable from the
-# rest of the fleet, but no caddy/firewall (a desktop doesn't
-# terminate fleet HTTP).
+# variables PAM exports, NetworkManager, the FIDO2 token — over the
+# workstation it shares with `workstationWsl` (./workstationLinux.nix:
+# openssh, tailscale, store hygiene, nix-ld, git), and no application:
+# the compositor, the session entry that launches it, the portal that
+# goes with it, the file manager, fonts and tools are the fleet's, in
+# the host module that carries the compositor.
 #
 # Every scalar here is `mkDefault`: a host overrides the one option
 # rather than opting out of the profile. Lists merge at normal
 # priority (docs/architecture "Profiles").
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
 {
-  imports = [
-    inputs.nixhold.modules.services.nixos.openssh
-    inputs.nixhold.modules.services.nixos.tailscale
-  ];
-
-  nixhold.services.openssh.enable = lib.mkDefault true;
-  nixhold.services.tailscale.enable = lib.mkDefault true;
-
-  # Store hygiene: weekly gc + optimise on every shipped profile.
-  nix.gc = {
-    automatic = lib.mkDefault true;
-    dates = lib.mkDefault "weekly";
-    options = lib.mkDefault "--delete-older-than 14d";
-  };
-  nix.optimise = {
-    automatic = lib.mkDefault true;
-    dates = lib.mkDefault [ "weekly" ];
-  };
+  imports = [ ./workstationLinux.nix ];
 
   # A machine the operator sits at roams: wifi, a tray applet, a VPN
   # entry the GUI can drive. The identity module adds the operator to
@@ -90,25 +71,6 @@
   # (`xdg.portal.extraPortals` is a list, so it appends).
   xdg.portal.enable = lib.mkDefault true;
 
-  # FHS dynamic linker so downloaded binaries (editor servers, IDE
-  # tooling, vendored toolchain libs) can load their .so deps — a
-  # workstation runs software it did not build.
-  programs.nix-ld = {
-    enable = lib.mkDefault true;
-    libraries = with pkgs; [
-      stdenv.cc.cc.lib
-      zlib
-      openssl
-      curl
-      libxml2
-      libxslt
-      icu
-      glib
-      nss
-      nspr
-    ];
-  };
-
   # PAM exports these at login, so shells, `systemd --user` and the
   # compositor's own children all inherit them. Belongs to the profile
   # rather than to a compositor config, which reaches exec-once
@@ -131,12 +93,6 @@
     XDG_SESSION_TYPE = "wayland";
   };
 
-  # `git`: the CLI clones the operator's repositories. `libfido2`:
-  # the token route above.
-  environment.systemPackages = with pkgs; [
-    git
-    libfido2
-  ];
-
-  system.stateVersion = lib.mkDefault "24.11";
+  # `libfido2`: the token route above.
+  environment.systemPackages = [ pkgs.libfido2 ];
 }

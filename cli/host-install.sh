@@ -17,13 +17,20 @@
 #             whole guard. ($NIXHOLD_INSTALLER_MARKER overrides the
 #             path — test hook only, never set in production.)
 #
-# No <name> opens the host picker: every host this machine can
-# install (NixOS hosts; a darwin host only on that Mac) as a reformat
-# candidate, plus "new host…", which hands off to `host add` — whose
-# own last step is the install question. Off the ISO a picked NixOS
-# host is then asked for the address of its booted installer. Darwin
-# hosts dispatch from arch and always run locally (see
-# nh_darwin_install); the ISO is NixOS-only.
+# Every host comes into being by one route (nh_install_route): the
+# ISO's for a NixOS host, below; a WSL host's (`wsl.enable`), which has
+# neither a disk nor an installer, runs on a Linux machine and, in place
+# of disko and nixos-install, builds the tarball Windows imports with
+# the staged keys inside (nh_wsl_install); a darwin host's, on that Mac
+# (nh_darwin_install). Both NixOS routes take the same re-mint, secret
+# walk, staged keys and install commit (nh_install_prepare). A guest
+# and an Android host install nothing: the command names their deploy.
+#
+# No <name> opens the host picker: every host whose route this machine
+# can run, plus "new host…", which hands off to `host add` — whose own
+# last step is the install question. Off the ISO a picked NixOS host is
+# then asked for the address of its booted installer; the ISO is
+# NixOS-only.
 #
 # The build reads a committed tree: the hardware report is generated
 # first, then the roster's `disk`, the report, the host's new pubkey
@@ -467,29 +474,31 @@ nh_pick_disk() {
 	nh_disk_byid "$remote" "$name"
 }
 
-# nh_pick_install_host — the install picker: every host this machine
-# can install as a reformat candidate, plus "new host…". Prints the
+# nh_pick_install_host — the install picker: every host whose route
+# this machine can run (nh_install_route, nh_install_here; a guest and
+# an Android host install nothing), plus "new host…". Prints the
 # chosen name, or "new" for the add hand-off.
 nh_pick_install_host() {
-	local rows="" line name platform chosen
-	while IFS= read -r line; do
-		[ -n "$line" ] || continue
-		name="${line%% *}"
-		platform="${line##* }"
-		case "$platform" in
-			nixos)
-				# A guest has no disk: it starts with its machine's deploy.
-				[ -z "$(nh_host_machine "$name")" ] || continue
+	local rows="" name route chosen
+	while IFS= read -r name; do
+		[ -n "$name" ] || continue
+		route="$(nh_install_route "$name")" || return 1
+		nh_install_here "$route" || continue
+		case "$route" in
+			iso)
 				rows="${rows}${name}	(reformat — erases its disk)
 "
 				;;
+			wsl)
+				rows="${rows}${name}	(WSL — builds its tarball here)
+"
+				;;
 			darwin)
-				[ "$(uname -s)" = "Darwin" ] || continue
 				rows="${rows}${name}	(darwin — activates this Mac)
 "
 				;;
 		esac
-	done < <(nh_hosts)
+	done < <(nh_all_hosts)
 	rows="${rows}new host…"
 	chosen="$(printf '%s\n' "$rows" | gum choose --header "Install which host?")" || return 1
 	if [ "$chosen" = "new host…" ]; then
@@ -570,7 +579,7 @@ nh_install_carry() {
 # nh_install_stage_tree <remote> <dir> — <dir>'s tree (etc/ssh, the
 # host key; etc/nixhold, the fleet key) into /mnt, owned by root with
 # the modes staged here. The archive holds <dir>'s entries, never `.`:
-# that is the 0700 scratch dir, and tar would stamp its mode on /mnt,
+# tar would stamp <dir>'s mode on /mnt, which is the mount's own and
 # which nixos-install refuses unless it is world-readable.
 # `--no-overwrite-dir` leaves a directory already on the target as it
 # is; what the tree creates takes the staged mode, `-p` whoever
@@ -650,63 +659,107 @@ nh_install_disk_passphrase() {
 	printf '%s' "$pf"
 }
 
+# nh_install_prepare <name> <root> <what> <path…> — everything a NixOS
+# route does before it writes a machine, in its one order, run by the
+# ISO route and the WSL route alike. Everything here can fail or
+# prompt, so it all runs before disko touches a disk, or before a
+# tarball exists: reversed, a passphrase typo left the operator with a
+# wiped machine and nothing installed on it.
+#
+#   1. The tailnet node of this name, and the auth key that replaces
+#      it: the machine is about to be rebuilt from nothing, so its live
+#      node is stale and its committed key is spent (see "The tailnet's
+#      API client"). Before the walk, which then finds the ciphertext
+#      already there; a fleet that commits no API client for the
+#      host's network writes nothing here and the walk asks for a
+#      pasted key.
+#   2. The required-secret walk, so the host first-boots with every
+#      required secret decryptable. It may open $EDITOR, which is why
+#      this function hands its results back through the caller's
+#      variables and is never run inside a command substitution.
+#   3. An encrypting host's disk passphrase (`nixhold.hardware.encrypt`,
+#      the shipped layout's only), proved before the fleet key is
+#      opened, so a wrapped identity opens with the same held string
+#      and nothing prompts twice.
+#   4. What the machine needs before its first activation, staged into
+#      a tree that lands over its root: the fleet key (agenix decrypts
+#      with it on the first pass) and a fresh ssh host key, whose
+#      pubkey becomes keys/hosts/<name>.pub. The tree's own directory
+#      is 0755, the mode of a root: the WSL builder copies it over the
+#      distro's root whole, where the ISO route extracts its entries.
+#   5. The tree the machine is built from — the pubkey, the minted
+#      ciphertexts and the route's own <path…> — committed under
+#      "host(<name>): install (<what>)" and pushed, so the sha the
+#      machine boots from is one the fleet repo holds.
+#
+# Sets the caller's `tree` (the staged tree), `sha`, and `pw_path` /
+# `pw_file` (where the disk passphrase goes on the target and the held
+# string; both empty for a host that does not encrypt).
+nh_install_prepare() {
+	local name="$1" root="$2" what="$3" minted m encrypt keys_dir
+	shift 3
+	local paths=("$@")
+
+	minted="$(nh_tailnet_remint "$name" nixos --delete-node)" || {
+		nh_err "could not re-mint $name's tailnet auth key — nothing has been installed"
+		return 1
+	}
+	while IFS= read -r m; do
+		[ -n "$m" ] || continue
+		paths+=("$m")
+	done <<<"$minted"
+
+	nh_provision_required_secrets "$name" nixos || {
+		nh_err "secret provisioning failed — fix the secrets above, then re-run install (nothing has been installed)"
+		return 1
+	}
+
+	pw_path=""
+	pw_file=""
+	encrypt="$(nh_host_eval "$name" nixos nixhold.hardware.encrypt)" || return 1
+	if [ "$encrypt" = "true" ]; then
+		pw_path="$(nh_host_eval "$name" nixos disko.devices.disk.main.content.partitions.root.content.passwordFile | jq -r '.')" || return 1
+		pw_file="$(nh_install_disk_passphrase "$name")" || {
+			nh_err "the disk passphrase is unproven (nothing has been installed)"
+			return 1
+		}
+	fi
+
+	tree="$(nh_tmpdir extra-files)/root" || return 1
+	install -d -m 0755 "$tree" "$tree/etc" "$tree/etc/ssh" || {
+		nh_err "could not create the staging tree under $tree"
+		return 1
+	}
+	nh_stage_host_key "$name" "$tree/etc/ssh" || return 1
+	nh_fleet_key_install --stage "$tree" || {
+		nh_err "the fleet key could not be staged — $name would first-boot unable to decrypt anything (nothing has been installed)"
+		return 1
+	}
+
+	keys_dir="$(nh_worktree_keys_dir 2>/dev/null)" || keys_dir="$root/keys"
+	nh_commit_paths "$root" "host($name): install ($what)" "$keys_dir/hosts/$name.pub" \
+		"${paths[@]+"${paths[@]}"}"
+	sha="$(nh_fleet_rev "$root")" || return 1
+	nh_fleet_push "$root" || return 1
+}
+
 # nh_install_phases <name> <root> <remote> <facter> <carry> <hosts-file>
-#                   <minted…> — the one phase sequence, in place
-# (<remote> empty: the installer ISO) or over ssh to a booted
-# installer. Everything that can fail or prompt — the required-secret
-# walk ($EDITOR), opening the fleet key (a wrong passphrase, a token
-# that never got touched), the commit and the push — runs BEFORE
-# disko touches the disk. Reversed, a passphrase typo left the
-# operator with a wiped machine and nothing installed on it.
+# — the ISO route, in place (<remote> empty: the installer ISO) or over
+# ssh to a booted installer: the target's tool belt and its hardware
+# report, nh_install_prepare, then the clone, disko, the staged tree
+# into /mnt and the closure.
 #
 # Called as `nh_install_phases … || rc=$?`, so errexit is off in here:
 # every step is checked explicitly.
 nh_install_phases() {
 	local name="$1" root="$2" remote="$3" facter_target="$4" carry="$5" hosts_file="$6"
-	shift 6
-	local minted=("$@") extra keys_dir sha flake fetch out encrypt pw_path="" pw_file="" rc
+	local tree sha pw_path pw_file flake fetch out rc
 
 	# The tool belt the phases run on the target — baked into the ISO;
 	# requiring it is what makes the sequence honest anywhere else.
 	# shellcheck disable=SC2016 # runs on the TARGET's shell
 	nh_target_sh "$remote" 'for c in disko nixos-facter nixos-install git nix; do command -v "$c" >/dev/null 2>&1 || { echo "missing on the installer: $c" >&2; exit 1; }; done' || {
 		nh_err "the target is not a nixhold installer — boot the fleet ISO on it (disko, nixos-facter, nixos-install, git and nix ship on it)"
-		return 1
-	}
-
-	# Before the disk is touched AND before the build, so a host
-	# first-boots with every required secret decryptable.
-	nh_provision_required_secrets "$name" nixos || {
-		nh_err "secret provisioning failed — fix the secrets above, then re-run install (nothing has been erased)"
-		return 1
-	}
-
-	# An encrypting host's disk is formatted under the fleet passphrase,
-	# proved here and before the fleet key is opened below, so a wrapped
-	# identity opens with the same held string and nothing prompts twice.
-	encrypt="$(nh_host_eval "$name" nixos nixhold.hardware.encrypt)" || return 1
-	if [ "$encrypt" = "true" ]; then
-		pw_path="$(nh_host_eval "$name" nixos disko.devices.disk.main.content.partitions.root.content.passwordFile | jq -r '.')" || return 1
-		pw_file="$(nh_install_disk_passphrase "$name")" || {
-			nh_err "the disk passphrase is unproven (nothing has been erased)"
-			return 1
-		}
-	fi
-
-	# What the machine needs before its first activation, staged into a
-	# tree that lands in /mnt/etc after disko: the fleet key (agenix
-	# decrypts with it on the first pass — opened here over the
-	# operator's route, discovered now at the cost of a re-run rather
-	# than after disko at the cost of an erased machine) and a fresh ssh
-	# host key, whose pubkey this commits as keys/hosts/<name>.pub.
-	extra="$(nh_tmpdir extra-files)" || return 1
-	install -d -m 0755 "$extra/etc" "$extra/etc/ssh" || {
-		nh_err "could not create the staging tree under $extra"
-		return 1
-	}
-	nh_stage_host_key "$name" "$extra/etc/ssh" || return 1
-	nh_fleet_key_install --stage "$extra" || {
-		nh_err "the fleet key could not be staged — $name would first-boot unable to decrypt anything (nothing has been erased)"
 		return 1
 	}
 
@@ -721,14 +774,7 @@ nh_install_phases() {
 	mv "$facter_target.tmp" "$facter_target" || return 1
 	nh_ok "wrote $facter_target"
 
-	# The tree the target builds: committed and pushed first, so the
-	# sha the machine boots from is one the fleet repo holds.
-	keys_dir="$(nh_worktree_keys_dir 2>/dev/null)" || keys_dir="$root/keys"
-	nh_commit_paths "$root" "host($name): install (disk + facter)" \
-		"$hosts_file" "$facter_target" "$keys_dir/hosts/$name.pub" \
-		"${minted[@]+"${minted[@]}"}"
-	sha="$(nh_fleet_rev "$root")" || return 1
-	nh_fleet_push "$root" || return 1
+	nh_install_prepare "$name" "$root" "disk + facter" "$hosts_file" "$facter_target" || return 1
 	# What the disko and closure build that evaluate the fleet fetch a
 	# private flake input with: the installer's copy of the clone key
 	# there, this run's export here. An argument to `env` rather than
@@ -771,7 +817,7 @@ nh_install_phases() {
 		nh_ok "carried Windows' boot files into the new ESP"
 	fi
 
-	nh_install_stage_tree "$remote" "$extra" || {
+	nh_install_stage_tree "$remote" "$tree" || {
 		nh_err "could not stage the host key and the fleet key into /mnt/etc"
 		return 1
 	}
@@ -810,6 +856,47 @@ nh_rsudo env $fetch TMPDIR=/mnt/tmp nix build --no-link --print-out-paths --stor
 		nh_info "rebooting the installer into $name"
 		nh_ssh "$remote" --installer -- "reboot" </dev/null >/dev/null 2>&1 || true
 	fi
+}
+
+# nh_wsl_install <name> <root> — a WSL host's route: nh_install_prepare,
+# then NixOS-WSL's tarball builder (`system.build.tarballBuilder`) in
+# place of disko and nixos-install. Run as root, it copies
+# `--extra-files` over a scratch root with the staged modes,
+# root-owned, runs nixos-install into it and packs it; Windows only
+# imports the file. The file is `<name>.wsl` in the working directory,
+# and it holds the fleet key in plaintext.
+nh_wsl_install() {
+	local name="$1" root="$2" tree sha pw_path pw_file builder file
+
+	nh_install_prepare "$name" "$root" "host key" || return 1
+
+	nh_info "building $name's system and its tarball builder at ${sha:0:12}"
+	builder="$(nix build --no-link --print-out-paths "$root#nixosConfigurations.$name.config.system.build.tarballBuilder")" || {
+		nh_err "could not build $name's tarball builder"
+		return 1
+	}
+
+	# The file is created here, the operator's and 0600, before root
+	# writes it: the builder's `pigz > <file>` truncates a file that
+	# exists and keeps its owner and mode. TMPDIR is where the builder
+	# unpacks the whole system before packing it: /var/tmp, on disk,
+	# not the /tmp sudo would hand it, which a fleet host keeps in RAM
+	# (boot.tmp.useTmpfs). `env`, since sudo resets the environment.
+	file="$PWD/$name.wsl"
+	install -m 0600 /dev/null "$file" || {
+		nh_err "could not create $file"
+		return 1
+	}
+	nh_info "packing $file (the builder runs as root)"
+	nh_sudo env TMPDIR=/var/tmp "$builder/bin/nixos-wsl-tarball-builder" --extra-files "$tree" "$file" || {
+		rm -f "$file"
+		nh_err "the tarball builder failed — see above"
+		return 1
+	}
+	nh_ok "wrote $file"
+	nh_next_after_install "$name" nixos "Copy $name.wsl to Windows and import it there (WSL 2.4.4 or later):
+       wsl --install --from-file $name.wsl --name $name
+     Then delete $file and every copy of it: it holds the fleet key unencrypted."
 }
 
 # nh_bootstrap_fleet <owner/repo> <keys-dir> — the fresh-Mac path: no
@@ -1042,11 +1129,6 @@ nh_missing_paths() {
 nh_darwin_install() {
 	local name="$1" root="$2"
 
-	if [ "$(uname -s)" != "Darwin" ]; then
-		nh_err "darwin install runs on the Mac itself — run this on $name"
-		return 1
-	fi
-
 	nh_darwin_preflight "$name" || return 1
 
 	# 1. Identity: the machine's own ssh key (recorded, never escrowed)
@@ -1092,8 +1174,11 @@ nh_darwin_install() {
 	nh_next_after_install "$name" darwin
 }
 
-# nh_next_after_install <name> <platform> — the closing steps for a
-# machine that was just imaged.
+# nh_next_after_install <name> <platform> [<first>] — the closing steps
+# for a machine that was just imaged. <first> is the step the route
+# itself leaves to the operator before the machine runs (the ISO's
+# reboot, the WSL tarball's import on Windows); a Mac has none, having
+# switched in place.
 #
 # "once <name> is on the tailnet" named a condition without the command
 # that reaches it, and which command that is, is declared: a host with
@@ -1104,10 +1189,9 @@ nh_darwin_install() {
 # "Walkthrough shape": end with the next command).
 #
 # nix-darwin has no auth-key file at all — modules/services/tailscale/
-# darwin.nix asserts when one is set — so a Mac is always by hand, and
-# it switches in place rather than rebooting.
+# darwin.nix asserts when one is set — so a Mac is always by hand.
 nh_next_after_install() {
-	local name="$1" platform="$2" ts="" enabled="false" key="" n=1
+	local name="$1" platform="$2" first="${3:-}" ts="" enabled="false" key="" n=1
 	ts="$(nh_host_eval "$name" "$platform" nixhold.services.tailscale 2>/dev/null)" || ts=""
 	if [ -n "$ts" ]; then
 		enabled="$(printf '%s' "$ts" | jq -r '.enable // false')"
@@ -1115,8 +1199,8 @@ nh_next_after_install() {
 	fi
 
 	nh_info "next:"
-	if [ "$platform" != "darwin" ]; then
-		printf '  %d. %s reboots into its new system.\n' "$n" "$name" >&2
+	if [ -n "$first" ]; then
+		printf '  %d. %s\n' "$n" "$first" >&2
 		n=$((n + 1))
 	fi
 	if [ "$enabled" = "true" ] && [ -z "$key" ]; then
@@ -1188,6 +1272,8 @@ Usage: nixhold host install [<name>] [--remote <user>@<ip>]
 
   <name> omitted   pick a host: any fleet host this machine can
                    install (reformat), or "new host…" to walk one in.
+                   A WSL host is no reformat: its install writes
+                   <name>.wsl here, for Windows to import.
   --remote         drive the install over SSH from a fleet machine.
                    Without it the install targets THIS machine (the
                    installer ISO); elsewhere the address is asked for.
@@ -1252,56 +1338,62 @@ EOF
 		fi
 	fi
 
-	# A guest ("Guests") owns no disk and is never imaged: its machine's
-	# deploy builds and starts it.
-	local machine
-	machine="$(nh_host_machine "$name" 2>/dev/null || true)"
-	if [ -n "$machine" ]; then
-		nh_err "$name is a guest of $machine — nothing to install; 'nixhold deploy $machine' builds and starts it"
-		return 1
-	fi
-
-	local platform arch
+	local platform
 	platform="$(nh_host_platform "$name")" || {
 		nh_err "host '$name' is not in this fleet — 'nixhold status --fleet' lists the roster"
 		return 1
 	}
-	arch="$(nh_host_arch "$name")"
+
+	local route seat machine
+	route="$(nh_install_route "$name")" || return 2
+	case "$route" in
+		guest)
+			machine="$(nh_host_machine "$name")"
+			nh_err "$name is a guest of $machine — nothing to install; 'nixhold deploy $machine' builds and starts it"
+			return 1
+			;;
+		android)
+			nh_err "$name is an Android host — nothing is installed on a device; 'nixhold deploy $name' converges it over adb"
+			return 1
+			;;
+	esac
 	if [ "$_NH_BOOTSTRAPPED" = 1 ]; then
 		nh_fleet_relocate "$name" "$platform" || return 1
 		root="$_NH_FLEET_ROOT"
 	fi
-	if [ "$platform" = "android" ]; then
-		nh_err "$name is an Android host — nothing is installed on a device; 'nixhold deploy $name' converges it over adb"
+	if ! nh_install_here "$route"; then
+		seat="$(nh_install_seat "$route")"
+		nh_err "$name's install ($route) runs on a $seat machine, and this one is $(uname -s) — run it there"
 		return 1
 	fi
+	# --remote and --disk name an installer and its disk: the ISO
+	# route's alone.
+	if [ "$route" != "iso" ] && { [ -n "$remote" ] || [ -n "$disk" ]; }; then
+		nh_warn "--remote and --disk are ignored: $name's install ($route) has no installer and no disk to pick"
+	fi
 
-	# Preflight, ahead of all three entry paths (darwin, local ISO,
-	# --remote) and therefore ahead of any disk or machine: every one of
-	# them opens keys/fleet.key.age to stage /etc/nixhold/fleet.key,
-	# which needs the operator's seat. Discovered here it costs a re-run;
-	# discovered after disko it costs an erased machine.
+	# Preflight, ahead of every route and therefore ahead of any disk or
+	# machine: every one of them opens keys/fleet.key.age to stage
+	# /etc/nixhold/fleet.key, which needs the operator's seat.
+	# Discovered here it costs a re-run; discovered after disko it costs
+	# an erased machine.
 	nh_age_route_check "the fleet key" || {
 		nh_err "install refused — plug in the operator's FIDO2 token, or run this from a checkout that holds keys/operator.age (nothing has been touched)"
 		return 1
 	}
 
-	case "$arch" in
-		*-darwin)
-			if [ -n "$remote" ]; then
-				nh_warn "--remote is ignored for darwin hosts (install runs locally)"
-			fi
+	case "$route" in
+		darwin)
 			nh_darwin_install "$name" "$root"
 			return $?
 			;;
-		*-linux) ;;
-		*)
-			nh_err "unsupported arch: $arch"
-			return 1
+		wsl)
+			nh_wsl_install "$name" "$root"
+			return $?
 			;;
 	esac
 
-	# Local means THIS machine, which only the installer ISO may be.
+	# The ISO route. Local means THIS machine, which only the installer ISO may be.
 	# Elsewhere the walk asks where the booted installer is.
 	if [ -z "$remote" ] && ! nh_installer_env; then
 		if ! nh_tty; then
@@ -1388,27 +1480,8 @@ EOF
 		}
 	fi
 
-	# 2b. The tailnet node of this name, and the auth key that replaces
-	#     it. Before the disk is touched and before the required-secret
-	#     walk below, so the walk finds the ciphertext already there:
-	#     the machine is about to be wiped, so its live node is stale and
-	#     its committed key is spent (see "The tailnet's API client").
-	#     A fleet that commits no API client for the host's network
-	#     writes nothing here and the walk asks for a pasted key, as
-	#     before; darwin never reaches this, having no auth-key file.
-	local minted=() minted_out m
-	minted_out="$(nh_tailnet_remint "$name" nixos --delete-node)" || {
-		nh_err "could not re-mint $name's tailnet auth key — nothing has been erased"
-		return 1
-	}
-	while IFS= read -r m; do
-		[ -n "$m" ] || continue
-		minted+=("$m")
-	done <<<"$minted_out"
-
 	local rc=0
-	nh_install_phases "$name" "$root" "$remote" "$facter_target" "$carry" "$hosts_file" \
-		"${minted[@]+"${minted[@]}"}" || rc=$?
-	[ "$rc" -eq 0 ] && nh_next_after_install "$name" "$platform"
+	nh_install_phases "$name" "$root" "$remote" "$facter_target" "$carry" "$hosts_file" || rc=$?
+	[ "$rc" -eq 0 ] && nh_next_after_install "$name" "$platform" "$name reboots into its new system."
 	return "$rc"
 }
