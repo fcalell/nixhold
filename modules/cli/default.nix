@@ -21,13 +21,6 @@ let
   cfg = config.programs.nixhold;
   layout = config.nixhold.layout;
 
-  # `<owner>/<repo>` → `<repo>`. The directory it lands in is
-  # `nixhold.home.repositoriesPath`, the same absolute path every
-  # declared repository defaults under: the fleet is a checkout the
-  # operator works in, so it belongs beside the others rather than
-  # loose at the top of their home.
-  repoBasename = lib.last (lib.splitString "/" layout.repoUrl);
-
   # The checkouts `nixhold repo` walks besides the fleet: this host's
   # repositories, "<name>\t<absolute path>" per line.
   expandHome = import ../../lib/expand-home.nix;
@@ -86,8 +79,15 @@ in
       # it as a path would copy the fleet checkout into the store
       # and hand the CLI a read-only copy.
       type = lib.types.nullOr lib.types.str;
+      # Under `nixhold.home.repositoriesPath`, the same absolute path
+      # every declared repository defaults under: the fleet is a
+      # checkout the operator works in, so it belongs beside the others
+      # rather than loose at the top of their home.
       default =
-        if layout.repoUrl == null then null else "${config.nixhold.home.repositoriesPath}/${repoBasename}";
+        if layout.repoUrl == null then
+          null
+        else
+          import ../../lib/fleet-dir.nix config.nixhold.home.repositoriesPath layout.repoUrl;
       defaultText = lib.literalExpression ''"''${nixhold.home.repositoriesPath}/''${basename of nixhold.layout.repoUrl}"'';
       description = ''
         Where the operator's fleet checkout lives on this machine.

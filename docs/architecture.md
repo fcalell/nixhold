@@ -8,7 +8,7 @@ Pages:
 - [CLI](./architecture/cli.md)
 - [Fleet contract — `mkFleet`](./architecture/fleet-contract.md)
 - [Fleet data — `nixhold.fleet.*`](./architecture/fleet-data.md)
-- [Fleet installer ISO](./architecture/fleet-installer-iso.md)
+- [Fleet installer images](./architecture/fleet-installer-images.md)
 - [Guests](./architecture/guests.md)
 - [Hardware](./architecture/hardware.md)
 - [Layers](./architecture/layers.md)
@@ -89,6 +89,6 @@ Pages:
     and the repo is the only place it survives. Plaintext key
     material lives in a verb's scratch root for the span of that
     verb and never at rest. Any host can be installed or recovered
-    from the installer ISO + a route.
+    from a fleet installer image + a route.
 
 

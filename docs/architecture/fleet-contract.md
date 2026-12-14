@@ -9,7 +9,7 @@ read from disk. A minimal fork passes only `inputs`, `identity`,
 |---|---|
 | `inputs` | the forker's flake-call attrset; heavy deps resolved from `inputs.nixhold.inputs.*`; `inputs.self` roots the layout defaults |
 | `identity` | `{ username, fullName, email }` |
-| `layout` (optional) | CLI filesystem contract; every field defaults from `inputs.self`: `secrets` → `/secrets`, `hostsFile` → `/hosts.nix`, `modulesDir` → `/modules`, `profilesDir` → `/profiles`, `hostsDir` → `/hosts`, `keysDir` → `/keys`, `ageRecipient` → `/keys/operator.pub` (the operator recipient *list*, one age recipient per line), `ageIdentityWrapped` → `/keys/operator.age` when that file exists and `null` when it does not (`nullOr path`; see "Operator routes"). `repoUrl` is the one non-derivable field — a bare `owner/repo` slug (github.com assumed, cloned over SSH with the fleet's `identity` key), typed to reject URL schemes and a `.git` suffix since both the remote and `programs.nixhold.fleetDir` are built out of it; required to build the installer ISO, unused otherwise. Defaulting is computed values off `self`, not filesystem discovery (principle 14 intact) |
+| `layout` (optional) | CLI filesystem contract; every field defaults from `inputs.self`: `secrets` → `/secrets`, `hostsFile` → `/hosts.nix`, `modulesDir` → `/modules`, `profilesDir` → `/profiles`, `hostsDir` → `/hosts`, `keysDir` → `/keys`, `ageRecipient` → `/keys/operator.pub` (the operator recipient *list*, one age recipient per line), `ageIdentityWrapped` → `/keys/operator.age` when that file exists and `null` when it does not (`nullOr path`; see "Operator routes"). `repoUrl` is the one non-derivable field — a bare `owner/repo` slug (github.com assumed, cloned over SSH with the fleet's `identity` key), typed to reject URL schemes and a `.git` suffix since both the remote and `programs.nixhold.fleetDir` are built out of it; required to build the installer images, unused otherwise. Defaulting is computed values off `self`, not filesystem discovery (principle 14 intact) |
 | `networks` | `{ <name> = { type, magicDnsSuffix?, domain? }; }` |
 | `hosts` | `{ <name> = { arch, profile, modules, networks?, disk?, serial?, publicIp?, publicFqdn?, guests? }; }`; `arch` names the family the builder dispatches on, `aarch64-android` included (see "Android hosts"); `guests` names the hosts this machine runs as containers (see "Guests") |
 | `sync` (optional) | `{ <folder> = { <host> = { path, type?, versioning? }; }; }`: the syncthing topology, a folder's path and role on every host that carries it (see "Syncthing: identity and topology are fleet data"). Cross-host by nature, so it sits here beside `networks` and not on a host |
@@ -40,14 +40,16 @@ Rules:
   `androidConfigurations.<system>` (keyed by the seat that builds
   the plan, see "Android hosts"), plus
   re-exported `packages`/`apps` (the `nixhold` CLI), `formatter`
-  (nixfmt), and `packages.<arch>.installerIso` per Linux arch with
-  ≥1 host — emitted only once the image is actually buildable:
-  `layout.repoUrl` set, the `identity` ciphertext present (the
-  ISO clones with it), *and* the fleet holding at least one
-  operator route (a token recipient line in `layout.ageRecipient`,
-  or a non-null `layout.ageIdentityWrapped`). A
-  fleet that hasn't reached `nixhold iso` yet simply has no such
-  attribute, so `nix flake show` stays green;
+  (nixfmt), and the two installer images per Linux arch with ≥1
+  host, `packages.<arch>.installerIso` and
+  `packages.<arch>.installerWsl` (the WSL installer's builder, see
+  "Fleet installer images") — emitted only once the images are
+  actually buildable: `layout.repoUrl` set, the `identity`
+  ciphertext present (an installer clones with it), *and* the fleet
+  holding at least one operator route (a token recipient line in
+  `layout.ageRecipient`, or a non-null `layout.ageIdentityWrapped`).
+  A fleet that hasn't reached `nixhold iso` yet simply has no such
+  attributes, so `nix flake show` stays green;
   `nixhold iso` is the one place that explains what is missing, and
   lint warns when `repoUrl` is set with no `identity` ciphertext
   to clone with.

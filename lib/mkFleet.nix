@@ -191,64 +191,88 @@ let
     else
       keys;
 
-  # One image per Linux arch the fleet actually has a host on — the
-  # ISO exists to install *this* fleet's hosts.
-  isoArches = lib.unique (lib.mapAttrsToList (_: h: h.arch) linuxHosts);
+  # One image of each kind per Linux arch the fleet actually has a
+  # host on — the installers exist to install *this* fleet's hosts.
+  installerArches = lib.unique (lib.mapAttrsToList (_: h: h.arch) linuxHosts);
 
-  # The ISO's clone credential: the fleet's own `identity` ssh key,
+  # The installers' clone credential: the fleet's own `identity` ssh key,
   # already registered on the forge for authentication. A deploy key
   # of its own would be a second credential to mint, register and
   # revoke for a journey the fleet key already makes.
   cloneKey = resolvedLayout.secrets + "/identity.age";
 
   # Every operator route committed in `ageRecipient` — one recipient
-  # per line, see lib/pubkey-lines.nix. The ISO needs the list to
+  # per line, see lib/pubkey-lines.nix. An installer needs the list to
   # assert that at least ONE of them is a route it can actually offer
-  # a booted operator: a token line, or the wrapped identity it bakes.
+  # its operator: a token line, or the wrapped identity it bakes.
   ageRecipients =
     if builtins.pathExists resolvedLayout.ageRecipient then
       import ./pubkey-lines.nix resolvedLayout.ageRecipient
     else
       [ ];
 
+  # The two installer images: the shared bake (lib/installer.nix) and
+  # each image's own part, which names the account the operator
+  # installs from.
+  installer =
+    user:
+    import ./installer.nix {
+      inherit cloneKey ageRecipients user;
+      repoUrl = resolvedLayout.repoUrl;
+      ageIdentityWrapped = resolvedLayout.ageIdentityWrapped;
+    };
+
   mkInstallerIso =
     arch:
     (nixpkgs.lib.nixosSystem {
       system = arch;
       modules = [
-        "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+        (installer "root")
         (import ./installer-iso.nix {
-          inherit operatorAuthorizedKeys cloneKey ageRecipients;
+          inherit operatorAuthorizedKeys;
           repoUrl = resolvedLayout.repoUrl;
-          ageIdentityWrapped = resolvedLayout.ageIdentityWrapped;
           diskoPackage = inputs.nixhold.inputs.disko.packages.${arch}.disko;
         })
       ];
     }).config.system.build.isoImage;
 
-  # The attr exists only for a fleet the image can actually be built
+  # NixOS-WSL ships the image as a builder script that must run as
+  # root, not as a derivation: `nixhold iso --wsl` runs it.
+  mkInstallerWsl =
+    arch:
+    (nixpkgs.lib.nixosSystem {
+      system = arch;
+      modules = [
+        inputs.nixhold.inputs.nixos-wsl.nixosModules.default
+        (installer identity.username)
+        (import ./installer-wsl.nix { inherit (identity) username; })
+      ];
+    }).config.system.build.tarballBuilder;
+
+  # The attrs exist only for a fleet the images can actually be built
   # for: a repo to clone, the `identity` ciphertext on disk to clone it
-  # with, and a route the booted operator can unlock that with — a
-  # FIDO2 token recipient (the plugin is on the image, the private half
-  # is on the operator's keyring) or a committed passphrase-wrapped
-  # identity. Emitting it unconditionally would make `nix flake check`
-  # / `nix flake show` fail on every fleet that has not reached
-  # `nixhold iso` yet, since both force the attribute. `nixhold iso` is
-  # the verb that explains what is missing, and lint warns about the
-  # absent clone key — neither needs the package to exist to do that.
-  # The ISO module re-checks the route as an assertion, for the same
-  # reason its THIN check is an assertion: to hold for a module used
-  # outside mkFleet.
-  isoBakeable =
+  # with, and a route the operator can unlock that with — a FIDO2
+  # token recipient (the plugin is on the image, the private half is
+  # on the operator's keyring) or a committed passphrase-wrapped
+  # identity. Emitting them unconditionally would make `nix flake
+  # check` / `nix flake show` fail on every fleet that has not reached
+  # `nixhold iso` yet, since both force the attributes. `nixhold iso`
+  # is the verb that explains what is missing, and lint warns about
+  # the absent clone key — neither needs the package to exist to do
+  # that. The shared installer module re-checks the route as an
+  # assertion, for the same reason its THIN check is an assertion: to
+  # hold for a module used outside mkFleet.
+  installersBakeable =
     resolvedLayout.repoUrl != null
     && (
       resolvedLayout.ageIdentityWrapped != null || lib.any (lib.hasPrefix "age1fido2-hmac1") ageRecipients
     )
     && builtins.pathExists cloneKey;
 
-  isoPackages = lib.optionalAttrs isoBakeable (
-    lib.genAttrs isoArches (arch: {
+  installerPackages = lib.optionalAttrs installersBakeable (
+    lib.genAttrs installerArches (arch: {
       installerIso = mkInstallerIso arch;
+      installerWsl = mkInstallerWsl arch;
     })
   );
 
@@ -307,9 +331,9 @@ in
   # Re-export the framework's per-system CLI surface so a forker's
   # flake can `nix run .#nixhold -- <verb>` and `nix fmt` from the
   # fleet repo, not just against `github:fcalell/nixhold`. The
-  # fleet's own `installerIso` merges into that surface — it is
-  # fleet-specific (repo URL, operator keys), so it can't come from
+  # fleet's own installers merge into that surface — they are
+  # fleet-specific (repo URL, operator keys), so they can't come from
   # the framework's re-exported packages, and must not clobber them.
-  packages = lib.recursiveUpdate inputs.nixhold.packages isoPackages;
+  packages = lib.recursiveUpdate inputs.nixhold.packages installerPackages;
   inherit (inputs.nixhold) apps formatter;
 }

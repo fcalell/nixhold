@@ -11,7 +11,8 @@ Product pillars:
    CLI, generated hardware config, no hand-authored boilerplate.
 2. **No primary machine** — repo + an operator route reconstructs
    the entire fleet (principle 16). The operator may have access to
-   no existing machine at a given moment; a bootable installer ISO
+   no existing machine at a given moment; a fleet installer image
+   (the bootable ISO, or the WSL installer on a Windows machine)
    plus the passphrase, or the hardware token, must suffice.
 3. **Easy secrets management** — one declaration pattern, one
    manifest, agenix as part of the framework.

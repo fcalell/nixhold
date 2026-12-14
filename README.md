@@ -74,7 +74,8 @@ nixhold host add [<name>]      # the walk: roster entry, secrets,
                                # then "install now?" (--on <machine>:
                                # a container of that machine instead)
 nixhold host install [<name>]  # reformat a host (NixOS: disk picker + disko +
-                               # nixos-facter; darwin: darwin-rebuild locally)
+                               # nixos-facter; WSL: inside the WSL installer;
+                               # darwin: darwin-rebuild locally)
 nixhold deploy [<name>…|--all] # build + switch this machine, the names, or all
                                # (local; or over ssh as the
                                # operator user, whose sudo password is asked
@@ -142,8 +143,15 @@ clones the fleet into `~/nix` with the fleet's `identity` key
 first. Day-to-day
 changes afterwards: `nixhold deploy mac`.
 
+WSL hosts (`workstationWsl`) are installed inside the fleet's WSL
+installer: `nixhold iso --wsl` on a Linux fleet machine prints the
+image's path and the command that imports it on Windows; inside the
+imported distro, `nixhold host install <name>` turns it into the
+host, and a restart of the distro from Windows starts it as that
+host.
+
 Every verb commits exactly the files it generated (roster entry,
-host pubkey, ciphertexts, facter report); only the installer ISO
+host pubkey, ciphertexts, facter report); only an installer image
 pushes.
 
 ## What you get without wiring it yourself

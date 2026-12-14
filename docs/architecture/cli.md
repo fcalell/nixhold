@@ -66,7 +66,7 @@ nixhold operator check                              open the fleet key over ever
                                                     the passphrase is also proved against the
                                                     `operatorPassphrase` hash it is typed for
 nixhold service new <name>
-nixhold iso [--flash <device>]
+nixhold iso [--flash <device> | --wsl]              the ISO, or with --wsl the WSL installer
 ```
 
 Rule: each verb is a real operator action, not a flag-shaped
@@ -128,14 +128,15 @@ width.
 Notable shapes:
 
 - **Install is local-first.** No `--remote` means install *this*
-  machine — guarded by the installer-environment marker the ISO
-  sets: outside it, local mode asks for the address of the booted
+  machine — guarded by the installer-environment marker both
+  installer images set: outside them, local mode asks for the
+  address of the booted
   installer (or refuses without a terminal), so a fleet machine
   can't be formatted by accident. No hostname auto-detection — the
   guard is the environment marker.
 - **The installing CLI is the fleet's.** A bare machine is reached
   by a CLI that came from somewhere other than this fleet's lock:
-  the one baked into the ISO (the fleet's pin *when the image was
+  the one baked into an installer image (the fleet's pin *when the image was
   written*) or the one an operator types a url for on a fresh Mac
   (`nix run github:…#nixhold`, whatever HEAD is that day). Either
   can be older or newer than the framework modules the host is
@@ -193,8 +194,8 @@ Notable shapes:
   evaluator.
 - **`host add` ends in the install question; `host install` is the
   reformat.** The install picker lists every host whose install route
-  this machine can run (a NixOS host's ISO route anywhere, a WSL
-  host's tarball on Linux, a darwin host on that Mac) plus "new
+  this machine can run (a NixOS host's ISO route anywhere but the WSL
+  installer, a WSL host inside it, a darwin host on that Mac) plus "new
   host…", which hands off to `host add` — whose own last step is the
   install question. `host install` reads the route from the host
   (a guest of a machine, an Android device, darwin, `wsl.enable`, or
@@ -209,9 +210,13 @@ Notable shapes:
   operator's. A generated header is a Conventional Commit of at
   most 60 characters (`host(<name>): pubkey`, `keys: fleet key`,
   `secrets: rekey to fleet key`); a batch whose names overflow the
-  ceiling commits as a count. Pushing is the ISO's alone, since its
-  checkout is ephemeral; everywhere else the push is the
-  operator's. The
+  ceiling commits as a count. A verb pushes in two cases: on either
+  installer image it pushes what it committed, since the ISO's
+  checkout is gone at the reboot and the WSL installer's becomes the
+  host's; and before a machine builds the fleet it pushes HEAD,
+  since the machine fetches the pushed sha — every install route's
+  commit, and `deploy` when the forge is behind. Everywhere else the
+  push is the operator's. The
   scaffolded NixOS host module is the `stateVersion` line alone:
   hostname, platform, disko and the facter pointer are all
   framework-set.
@@ -366,26 +371,36 @@ nixos-facter and pins the forge's host keys. nixos-anywhere and its
 kexec image are not used: that image ships no git,
 and a target that cannot clone cannot build here.
 
-**A WSL host's first system is built on the seat.** A host with
-NixOS-WSL's `wsl.enable` (the `workstationWsl` profile sets it) has no
-disk and no installer to boot: Windows imports the distro from a
-file. So `host install` of one runs on a Linux machine and makes that
-file. Order: the steps the ISO route takes before it writes a machine,
-in the same code (the tailnet re-mint → the required-secret walk →
-host key and fleet key staged → commit and push of
-`keys/hosts/<host>.pub` and any minted secret) → `nix build` of
-`nixosConfigurations.<host>.config.system.build.tarballBuilder` as
-the operator → that builder as root, with the staged tree as
-`--extra-files`, writes `<host>.wsl` in the working directory. The
-operator creates the file 0600 first, since the builder keeps an
-existing file's owner and mode, and the system is unpacked in
-`/var/tmp` rather than the RAM-backed `/tmp`. The verb then prints
-the Windows command that imports the file; the file holds the fleet
-key in plaintext, so every copy is deleted after the import. The
-distro joins the tailnet on its first start and is reached by ssh
-there. From then on it is a NixOS host like any other: `deploy` runs
-`nix build` on the distro, over ssh (in place when run on it), from
-the forge at the pushed sha.
+**A WSL host is installed inside the distro it becomes.** A host
+with NixOS-WSL's `wsl.enable` (the `workstationWsl` profile sets it)
+has no disk to image: Windows imports a distro from a file. That file
+is the fleet's WSL installer (see "Fleet installer images"), generic
+like the ISO and as thin, and `host install` of the host runs inside
+it, which the CLI tells from the ISO by the installer marker on WSL's
+kernel; the WSL installer installs nothing else, and no other machine
+installs a WSL host. The clone is the ISO's: the image points the CLI
+at a directory under the framework's checkout directory in the
+operator's home, the CLI clones there over the baked `identity` key,
+and since the distro keeps that checkout, it moves to the host's
+`programs.nixhold.fleetDir` first when that names another place.
+Order: the steps the ISO route takes before it writes a machine, in
+the same code (the tailnet re-mint → the required-secret walk → host
+key and fleet key staged → commit and push of `keys/hosts/<host>.pub`
+and any minted secret) → the staged tree extracted over the running
+root → `nix build` of the host's toplevel from the checkout as the
+operator → the system profile set and `switch-to-configuration boot`
+as root. `boot`, not `switch`: WSL sets the running hostname from
+`/etc/wsl.conf` when the distro starts and a switch only rewrites
+`/etc/hostname`, so the host's services, its tailnet join among
+them, would start under the installer's name. NixOS-WSL activates
+the profile's generation before it starts systemd, which sets the
+hostname from `/etc/hostname`, so the operator's restart of the
+distro from Windows, which the verb prints, starts it as the host;
+the user is the fleet identity's in both systems, so one restart is
+enough. The distro joins the tailnet on that start and is reached by
+ssh there. From then on it is a NixOS host like any other: `deploy`
+runs `nix build` on the distro, over ssh (in place when run on it),
+from the forge at the pushed sha.
 
 **Android** is built on the seat on every deploy, not only the
 first: a Shield runs no Nix, so its plan is built where the operator

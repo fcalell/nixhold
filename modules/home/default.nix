@@ -2,7 +2,6 @@
 let
   inherit (lib) mkOption types;
 
-  expandHome = import ../../lib/expand-home.nix;
   defaults = import ../../lib/defaults.nix;
 
   # The platform identity module (co-present in both baseline
@@ -43,7 +42,6 @@ in
     example = "~/src";
   };
 
-
   # Derived, not a knob: the same directory with `~` resolved. Every
   # consumer compares it against `$PWD`-shaped strings, and reading
   # one value here is what makes the repository default and
@@ -51,7 +49,10 @@ in
   options.nixhold.home.repositoriesPath = mkOption {
     type = types.str;
     readOnly = true;
-    default = expandHome operatorHome config.nixhold.home.repositoriesDir;
+    default = import ../../lib/repositories-path.nix {
+      home = operatorHome;
+      inherit (config.nixhold.home) repositoriesDir;
+    };
     defaultText = lib.literalMD "`nixhold.home.repositoriesDir` with a leading `~` resolved to the operator's home";
     description = ''
       `nixhold.home.repositoriesDir` as an absolute path. Read it

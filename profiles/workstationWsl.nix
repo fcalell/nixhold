@@ -9,8 +9,8 @@
 # and takes ssh there like any host. What follows from the switch is
 # the framework's: no hardware report (modules/hardware), the operator
 # as the login user and sudo asking (modules/identity), and an install
-# that builds the tarball Windows imports (docs/architecture "Where a
-# host is built").
+# run inside the fleet's WSL installer, the distro that becomes the
+# host (docs/architecture "Where a host is built").
 { ... }:
 {
   imports = [ ./workstationLinux.nix ];

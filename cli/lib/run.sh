@@ -239,13 +239,13 @@ nh_host_eval() {
 # (layout.ageIdentityWrapped), on a fleet that has one at all — an
 # operator whose only seat is a FIDO2 token commits none.
 # $NIXHOLD_IDENTITY_FILE names an out-of-tree copy of the wrapped
-# identity when one exists — the installer ISO bakes one when the
+# identity when one exists — both installer images bake one when the
 # fleet has one — and is otherwise empty.
 NIXHOLD_IDENTITY_FILE="${NIXHOLD_IDENTITY_FILE:-}"
 export NIXHOLD_IDENTITY_FILE
 
 # The CLONE credential: the fleet's own `identity` ssh key, still
-# encrypted. The installer ISO bakes `secrets/identity.age` and points
+# encrypted. Both installer images bake `secrets/identity.age` and point
 # this at it; `host install --repo/--keys` sets it from the directory
 # the operator brought. Empty everywhere else — a fleet machine clones
 # and pushes on its ssh config, which names the same key for the fleet
@@ -372,8 +372,8 @@ nh_run_at_exit() {
 	return 0
 }
 
-# nh_installer_env — true inside the fleet installer ISO. The marker
-# file is a fixed contract between the ISO module and the CLI; it lives
+# nh_installer_env — true inside either fleet installer image. The marker
+# file is a fixed contract between lib/installer.nix and the CLI; it lives
 # here (not in host-install) because the clone/deploy-key paths need it
 # before any verb is sourced. ($NIXHOLD_INSTALLER_MARKER overrides the
 # path — test hook only, never set in production.)

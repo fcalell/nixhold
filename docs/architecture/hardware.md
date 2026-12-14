@@ -21,8 +21,9 @@ authored nor imported by the operator:
 
 A WSL host (`wsl.enable`) has neither: its machine is Windows', so
 `facterReport` defaults to null there as on a guest, a `disk` in its
-roster entry is refused by an assertion, and its install makes a
-tarball for Windows to import (see "Where a host is built").
+roster entry is refused by an assertion, and its install runs inside
+the fleet's WSL installer, which becomes the host (see "Where a host
+is built").
 
 **Disk encryption is one switch on the shipped layout.**
 `nixhold.hardware.encrypt = true` in a host's module puts the root

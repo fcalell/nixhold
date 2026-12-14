@@ -228,11 +228,11 @@ with `keys/fleet.pub`. On the ISO everything that can fail or
 prompt (the operator route, secret provisioning) still runs before
 the disk is wiped.
 
-**The clone credential is the `identity` key.** The installer ISO
+**The clone credential is the `identity` key.** An installer image
 must clone a typically private fleet repo before any checkout
 exists to read, and the fleet already owns an ssh key registered
-on the forge for auth and signing: `secrets/identity.age`. The ISO
-bakes that ciphertext and exports `$NIXHOLD_CLONE_KEY_FILE`. Every
+on the forge for auth and signing: `secrets/identity.age`. Both
+images bake that ciphertext and export `$NIXHOLD_CLONE_KEY_FILE`. Every
 network-facing git call (clone, pull, push) goes through one
 helper: with the variable set it opens the ciphertext over the
 operator route into the process scratch root and exports
@@ -287,8 +287,8 @@ already say:
    `fido2-token -L` lists a device → `age -d -j fido2-hmac`: a
    touch, and the PIN, per ciphertext;
 2. else a wrapped identity exists → unwrap it once for the process
-   with the passphrase (`$NIXHOLD_IDENTITY_FILE` when set — the ISO
-   bakes it — else the committed copy), nothing persisted outside
+   with the passphrase (`$NIXHOLD_IDENTITY_FILE` when set — both
+   installer images bake it — else the committed copy), nothing persisted outside
    the fleet;
 3. else a hard error naming both routes, since the fleet has none.
 

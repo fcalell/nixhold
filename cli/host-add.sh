@@ -27,8 +27,8 @@
 #      are minted; on every later one those ciphertexts already exist
 #      (both are fleet-scoped) and every host reads them with the one
 #      fleet key, so nothing is minted and nothing is rekeyed.
-#   5. Ask "install now?": this machine (on the ISO, or a Mac), a WSL
-#      host's tarball (on Linux), over ssh to an address, or later.
+#   5. Ask "install now?": this machine (on the ISO, a Mac, or the WSL
+#      installer), over ssh to an address, or later.
 #      --install <addr> answers it. An
 #      Android host is never installed: `nixhold deploy` is its
 #      first contact.
@@ -333,10 +333,10 @@ EOF
 
 # nh_add_install_question <name> [addr] — the walk's last step: install
 # now, or say how to later. The choices are the ways the host's route
-# (nh_install_route) can run from HERE: in place on the ISO, on this
-# Mac, a WSL host's tarball on this Linux machine, over ssh to a booted
-# installer, or not yet. A guest and an Android host install nothing:
-# the walk names the deploy that brings them up.
+# (nh_install_route) can run from HERE (nh_install_here): in place on
+# the ISO, on this Mac or inside the WSL installer, over ssh to a
+# booted installer, or not yet. A guest and an Android host install
+# nothing: the walk names the deploy that brings them up.
 nh_add_install_question() {
 	local name="$1" addr="${2:-}" root choice route machine
 	root="$(nh_fleet_root)" || return 1
@@ -359,32 +359,26 @@ nh_add_install_question() {
 		return $?
 	fi
 	local later
-	case "$route" in
-		darwin) later="nixhold host install $name  (on the Mac itself)" ;;
-		wsl) later="nixhold host install $name  (on a Linux machine: it writes $name.wsl for Windows to import)" ;;
-		iso) later="nixhold host install $name --remote root@<ip>  (a target booted from the fleet ISO or any installer)" ;;
-	esac
+	later="nixhold host install $name  ($(nh_install_seat "$route"))"
 	if ! nh_tty; then
 		nh_info "next: $later"
 		return 0
 	fi
 	local options=()
-	case "$route" in
-		darwin)
-			nh_install_here "$route" && options+=("this Mac, now")
-			;;
-		wsl)
-			nh_install_here "$route" && options+=("its tarball, here, now")
-			;;
-		iso)
-			nh_installer_env && options+=("this machine, now (erases its disk)")
-			options+=("over ssh to a booted installer")
-			;;
-	esac
+	if nh_install_here "$route"; then
+		case "$route" in
+			darwin) options+=("this Mac, now") ;;
+			wsl) options+=("this machine, now (it becomes $name)") ;;
+			iso)
+				nh_installer_env && options+=("this machine, now (erases its disk)")
+				options+=("over ssh to a booted installer")
+				;;
+		esac
+	fi
 	options+=("later")
 	choice="$(gum choose --header "Install $name?" "${options[@]}")" || choice="later"
 	case "$choice" in
-		"this Mac, now" | "this machine, now"* | "its tarball"*)
+		"this Mac, now" | "this machine, now"*)
 			cmd_host_install "$name"
 			;;
 		"over ssh"*)

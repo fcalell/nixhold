@@ -114,8 +114,9 @@ nh_host_machine() {
 #   guest    a container of another host: its machine's deploy starts it
 #   android  a device converged over adb: deploy is its first contact
 #   darwin   a Mac activated in place, from the Mac itself
-#   wsl      a NixOS-WSL distro (`wsl.enable`): a tarball Windows imports
-#   iso      any other NixOS host: imaged from the fleet installer
+#   wsl      a NixOS-WSL distro (`wsl.enable`): the WSL installer
+#            Windows imports, turned into the host from inside
+#   iso      any other NixOS host: imaged from the fleet ISO
 # Non-zero when the host is not in the fleet or does not evaluate.
 nh_install_route() {
 	local host="$1" platform wsl
@@ -133,22 +134,38 @@ nh_install_route() {
 	esac
 }
 
-# nh_install_seat <route> — the kernel (`uname -s`) of the machine a
-# route's install runs on: a Mac activates itself, a WSL tarball's
-# builder runs nixos-install. Empty for a route that runs from any
-# machine (the ISO's, local or over ssh) or that installs nothing.
+# nh_wsl_installer — true inside the fleet's WSL installer: the
+# installer marker both images drop (lib/run.sh), on WSL's kernel,
+# which is what tells it from the ISO.
+nh_wsl_installer() {
+	nh_installer_env || return 1
+	case "$(uname -r)" in
+		*[Mm]icrosoft*) return 0 ;;
+	esac
+	return 1
+}
+
+# nh_install_seat <route> — where a route's install runs, as the
+# operator is told it: a Mac activates itself; a WSL host installs
+# inside the WSL installer, the distro that becomes it and installs
+# nothing else; the ISO's runs from any other machine, in place on
+# the ISO or over ssh to one.
 nh_install_seat() {
 	case "$1" in
-		darwin) printf 'Darwin' ;;
-		wsl) printf 'Linux' ;;
+		darwin) printf 'on the Mac itself' ;;
+		wsl) printf "inside the WSL installer: 'nixhold iso --wsl' on a Linux machine, imported on Windows" ;;
+		iso) printf 'on the fleet ISO, or with --remote root@<ip> to a booted one from any machine but the WSL installer' ;;
 	esac
 }
 
-# nh_install_here <route> — whether this machine can run the route.
+# nh_install_here <route> — whether this machine is the route's seat
+# (nh_install_seat).
 nh_install_here() {
-	local seat
-	seat="$(nh_install_seat "$1")"
-	[ -z "$seat" ] || [ "$seat" = "$(uname -s)" ]
+	case "$1" in
+		darwin) [ "$(uname -s)" = "Darwin" ] ;;
+		wsl) nh_wsl_installer ;;
+		iso) ! nh_wsl_installer ;;
+	esac
 }
 
 # nh_host_guests <machine> — the guests <machine> names, one per line.

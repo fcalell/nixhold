@@ -11,20 +11,21 @@
 #             what lets it clone the fleet and build its own closure.
 #   no flag   install THIS machine in place. Allowed only inside the
 #             installer environment, marked by the plain file
-#             /etc/nixhold-installer that the ISO drops — so a running
-#             fleet machine can never be reformatted by accident.
+#             /etc/nixhold-installer that both installer images drop
+#             — so a running fleet machine can never be reformatted by
+#             accident.
 #             There is no hostname auto-detection; the marker is the
 #             whole guard. ($NIXHOLD_INSTALLER_MARKER overrides the
 #             path — test hook only, never set in production.)
 #
 # Every host comes into being by one route (nh_install_route): the
 # ISO's for a NixOS host, below; a WSL host's (`wsl.enable`), which has
-# neither a disk nor an installer, runs on a Linux machine and, in place
-# of disko and nixos-install, builds the tarball Windows imports with
-# the staged keys inside (nh_wsl_install); a darwin host's, on that Mac
-# (nh_darwin_install). Both NixOS routes take the same re-mint, secret
-# walk, staged keys and install commit (nh_install_prepare). A guest
-# and an Android host install nothing: the command names their deploy.
+# no disk, runs inside the WSL installer Windows imported and turns
+# that distro into the host in place (nh_wsl_install); a darwin host's,
+# on that Mac (nh_darwin_install). Both NixOS routes take the same
+# re-mint, secret walk, staged keys and install commit
+# (nh_install_prepare). A guest and an Android host install nothing:
+# the command names their deploy.
 #
 # No <name> opens the host picker: every host whose route this machine
 # can run, plus "new host…", which hands off to `host add` — whose own
@@ -490,7 +491,7 @@ nh_pick_install_host() {
 "
 				;;
 			wsl)
-				rows="${rows}${name}	(WSL — builds its tarball here)
+				rows="${rows}${name}	(WSL — becomes this distro)
 "
 				;;
 			darwin)
@@ -576,11 +577,12 @@ nh_install_carry() {
 	fi
 }
 
-# nh_install_stage_tree <remote> <dir> — <dir>'s tree (etc/ssh, the
-# host key; etc/nixhold, the fleet key) into /mnt, owned by root with
-# the modes staged here. The archive holds <dir>'s entries, never `.`:
-# tar would stamp <dir>'s mode on /mnt, which is the mount's own and
-# which nixos-install refuses unless it is world-readable.
+# nh_install_stage_tree <remote> <dir> <root> — <dir>'s tree (etc/ssh,
+# the host key; etc/nixhold, the fleet key) into <root>, owned by root
+# with the modes staged here: the ISO route's /mnt, the WSL route's
+# running /. The archive holds <dir>'s entries, never `.`: tar would
+# stamp <dir>'s mode on <root>, which is the mount's own and which
+# nixos-install refuses unless it is world-readable.
 # `--no-overwrite-dir` leaves a directory already on the target as it
 # is; what the tree creates takes the staged mode, `-p` whoever
 # extracts it. Streamed
@@ -588,18 +590,18 @@ nh_install_carry() {
 # stdin, so the remote side writes the stream to a file first (see
 # nh_carry_install_remote).
 nh_install_stage_tree() {
-	local remote="$1" dir="$2" tarfile
+	local remote="$1" dir="$2" root="$3" tarfile
 	tarfile="$(nh_tmpdir stage)/tree.tar" || return 1
 	find "$dir" -mindepth 1 -maxdepth 1 -printf '%P\0' |
 		tar -C "$dir" --null -T - -cf "$tarfile" || return 1
 	if [ -z "$remote" ]; then
-		nh_sudo tar -C /mnt --no-same-owner --no-overwrite-dir -p -xf "$tarfile"
+		nh_sudo tar -C "$root" --no-same-owner --no-overwrite-dir -p -xf "$tarfile"
 	else
 		# shellcheck disable=SC2016 # runs on the TARGET's shell
 		nh_ssh_sudo "$remote" --installer -- '
       t="$(mktemp)" || exit 1
       cat >"$t" || exit 1
-      nh_rsudo tar -C /mnt --no-same-owner --no-overwrite-dir -p -xf "$t"
+      nh_rsudo tar -C '"'$root'"' --no-same-owner --no-overwrite-dir -p -xf "$t"
       rc=$?
       rm -f "$t"
       exit $rc' <"$tarfile"
@@ -662,9 +664,9 @@ nh_install_disk_passphrase() {
 # nh_install_prepare <name> <root> <what> <path…> — everything a NixOS
 # route does before it writes a machine, in its one order, run by the
 # ISO route and the WSL route alike. Everything here can fail or
-# prompt, so it all runs before disko touches a disk, or before a
-# tarball exists: reversed, a passphrase typo left the operator with a
-# wiped machine and nothing installed on it.
+# prompt, so it all runs before disko touches a disk, or before the
+# WSL installer's root is written: reversed, a passphrase typo left the
+# operator with a wiped machine and nothing installed on it.
 #
 #   1. The tailnet node of this name, and the auth key that replaces
 #      it: the machine is about to be rebuilt from nothing, so its live
@@ -684,9 +686,7 @@ nh_install_disk_passphrase() {
 #   4. What the machine needs before its first activation, staged into
 #      a tree that lands over its root: the fleet key (agenix decrypts
 #      with it on the first pass) and a fresh ssh host key, whose
-#      pubkey becomes keys/hosts/<name>.pub. The tree's own directory
-#      is 0755, the mode of a root: the WSL builder copies it over the
-#      distro's root whole, where the ISO route extracts its entries.
+#      pubkey becomes keys/hosts/<name>.pub (nh_install_stage_tree).
 #   5. The tree the machine is built from — the pubkey, the minted
 #      ciphertexts and the route's own <path…> — committed under
 #      "host(<name>): install (<what>)" and pushed, so the sha the
@@ -725,8 +725,8 @@ nh_install_prepare() {
 		}
 	fi
 
-	tree="$(nh_tmpdir extra-files)/root" || return 1
-	install -d -m 0755 "$tree" "$tree/etc" "$tree/etc/ssh" || {
+	tree="$(nh_tmpdir staged-tree)" || return 1
+	install -d -m 0755 "$tree/etc" "$tree/etc/ssh" || {
 		nh_err "could not create the staging tree under $tree"
 		return 1
 	}
@@ -817,7 +817,7 @@ nh_install_phases() {
 		nh_ok "carried Windows' boot files into the new ESP"
 	fi
 
-	nh_install_stage_tree "$remote" "$tree" || {
+	nh_install_stage_tree "$remote" "$tree" /mnt || {
 		nh_err "could not stage the host key and the fleet key into /mnt/etc"
 		return 1
 	}
@@ -858,45 +858,48 @@ nh_rsudo env $fetch TMPDIR=/mnt/tmp nix build --no-link --print-out-paths --stor
 	fi
 }
 
-# nh_wsl_install <name> <root> — a WSL host's route: nh_install_prepare,
-# then NixOS-WSL's tarball builder (`system.build.tarballBuilder`) in
-# place of disko and nixos-install. Run as root, it copies
-# `--extra-files` over a scratch root with the staged modes,
-# root-owned, runs nixos-install into it and packs it; Windows only
-# imports the file. The file is `<name>.wsl` in the working directory,
-# and it holds the fleet key in plaintext.
+# nh_wsl_install <name> <root> — a WSL host's route, run inside the
+# WSL installer, the distro that becomes <name>. Its checkout is the
+# host's own from here on, so it first moves to where <name> looks for
+# it (nh_fleet_relocate); then nh_install_prepare, the staged tree
+# over the running root, and <name>'s system built and made the
+# generation the distro starts.
+#
+# `boot`, never `switch`: nixpkgs writes a new hostname only to
+# /etc/hostname, and WSL set the running one from the installer's
+# /etc/wsl.conf when the distro started, so a switch would start
+# <name>'s services — its tailnet join among them — under the
+# installer's name. NixOS-WSL's init shim activates the profile's
+# generation before it starts systemd, and systemd sets the hostname
+# from /etc/hostname as it starts, so the operator's restart from
+# Windows brings the distro up as <name>. The user is the same in
+# both systems (lib/installer-wsl.nix), so one restart applies it.
 nh_wsl_install() {
-	local name="$1" root="$2" tree sha pw_path pw_file builder file
+	local name="$1" root="$2" tree sha pw_path pw_file out
 
+	nh_fleet_relocate "$name" nixos "$root" || return 1
+	root="$_NH_FLEET_ROOT"
 	nh_install_prepare "$name" "$root" "host key" || return 1
 
-	nh_info "building $name's system and its tarball builder at ${sha:0:12}"
-	builder="$(nix build --no-link --print-out-paths "$root#nixosConfigurations.$name.config.system.build.tarballBuilder")" || {
-		nh_err "could not build $name's tarball builder"
+	nh_install_stage_tree "" "$tree" / || {
+		nh_err "could not stage the host key and the fleet key into /etc"
 		return 1
 	}
+	nh_ok "staged the host key and the fleet key into /etc"
 
-	# The file is created here, the operator's and 0600, before root
-	# writes it: the builder's `pigz > <file>` truncates a file that
-	# exists and keeps its owner and mode. TMPDIR is where the builder
-	# unpacks the whole system before packing it: /var/tmp, on disk,
-	# not the /tmp sudo would hand it, which a fleet host keeps in RAM
-	# (boot.tmp.useTmpfs). `env`, since sudo resets the environment.
-	file="$PWD/$name.wsl"
-	install -m 0600 /dev/null "$file" || {
-		nh_err "could not create $file"
+	nh_info "building $name's system at ${sha:0:12}"
+	out="$(sh -c "$(nh_build_cmd "$root" nixos "$name" 0)")" || {
+		nh_err "could not build $name's system closure"
 		return 1
 	}
-	nh_info "packing $file (the builder runs as root)"
-	nh_sudo env TMPDIR=/var/tmp "$builder/bin/nixos-wsl-tarball-builder" --extra-files "$tree" "$file" || {
-		rm -f "$file"
-		nh_err "the tarball builder failed — see above"
+	nh_target_sudo_sh "" "$(nh_activate_nixos_snippet "$out" boot)" || {
+		nh_err "could not make $name's system the one this distro starts"
 		return 1
 	}
-	nh_ok "wrote $file"
-	nh_next_after_install "$name" nixos "Copy $name.wsl to Windows and import it there (WSL 2.4.4 or later):
-       wsl --install --from-file $name.wsl --name $name
-     Then delete $file and every copy of it: it holds the fleet key unencrypted."
+	nh_ok "installed $name: the distro starts as $name from its next start"
+	nh_next_after_install "$name" nixos "From Windows, restart this distro (imported as $name) into $name:
+       wsl -t $name
+       wsl -d $name"
 }
 
 # nh_bootstrap_fleet <owner/repo> <keys-dir> — the fresh-Mac path: no
@@ -976,17 +979,20 @@ nh_bootstrap_fleet() {
 	_NH_FLEET_ROOT="$dir"
 }
 
-# nh_fleet_relocate <name> <platform> — put the checkout this
-# invocation just cloned where the host will look for it.
+# nh_fleet_relocate <name> <platform> <root> — put the checkout at
+# <root>, which the machine being installed keeps, where the host will
+# look for it; `_NH_FLEET_ROOT` names where it ends up.
 #
 # The clone lands at the framework's default directory because that
-# is all a Mac with no fleet can know. `programs.nixhold.fleetDir` is
-# the answer, and it becomes readable the moment the checkout exists,
-# so the move happens here rather than leaving the machine with the
-# checkout in one place and its baked default pointing at another —
-# which is how an operator ends up with two.
+# is all a Mac with no fleet, or the WSL installer, can know.
+# `programs.nixhold.fleetDir` is the answer, and it becomes readable
+# the moment the checkout exists, so the move happens here rather than
+# leaving the machine with the checkout in one place and its baked
+# default pointing at another — which is how an operator ends up with
+# two.
 nh_fleet_relocate() {
 	local name="$1" platform="$2" want
+	_NH_FLEET_ROOT="$3"
 	want="$(nh_host_eval "$name" "$platform" programs.nixhold.fleetDir | jq -r '. // empty')" || {
 		nh_warn "could not read $name's programs.nixhold.fleetDir — the checkout stays at $_NH_FLEET_ROOT"
 		return 0
@@ -1177,8 +1183,8 @@ nh_darwin_install() {
 # nh_next_after_install <name> <platform> [<first>] — the closing steps
 # for a machine that was just imaged. <first> is the step the route
 # itself leaves to the operator before the machine runs (the ISO's
-# reboot, the WSL tarball's import on Windows); a Mac has none, having
-# switched in place.
+# reboot, the WSL distro's restart from Windows); a Mac has none,
+# having switched in place.
 #
 # "once <name> is on the tailnet" named a condition without the command
 # that reaches it, and which command that is, is declared: a host with
@@ -1272,8 +1278,9 @@ Usage: nixhold host install [<name>] [--remote <user>@<ip>]
 
   <name> omitted   pick a host: any fleet host this machine can
                    install (reformat), or "new host…" to walk one in.
-                   A WSL host is no reformat: its install writes
-                   <name>.wsl here, for Windows to import.
+                   A WSL host is no reformat: it installs inside the
+                   WSL installer ('nixhold iso --wsl', imported on
+                   Windows), which becomes the host.
   --remote         drive the install over SSH from a fleet machine.
                    Without it the install targets THIS machine (the
                    installer ISO); elsewhere the address is asked for.
@@ -1344,7 +1351,7 @@ EOF
 		return 1
 	}
 
-	local route seat machine
+	local route machine
 	route="$(nh_install_route "$name")" || return 2
 	case "$route" in
 		guest)
@@ -1357,19 +1364,18 @@ EOF
 			return 1
 			;;
 	esac
-	if [ "$_NH_BOOTSTRAPPED" = 1 ]; then
-		nh_fleet_relocate "$name" "$platform" || return 1
-		root="$_NH_FLEET_ROOT"
-	fi
 	if ! nh_install_here "$route"; then
-		seat="$(nh_install_seat "$route")"
-		nh_err "$name's install ($route) runs on a $seat machine, and this one is $(uname -s) — run it there"
+		nh_err "$name's install ($route) runs $(nh_install_seat "$route") — run it there"
 		return 1
+	fi
+	if [ "$_NH_BOOTSTRAPPED" = 1 ]; then
+		nh_fleet_relocate "$name" "$platform" "$root" || return 1
+		root="$_NH_FLEET_ROOT"
 	fi
 	# --remote and --disk name an installer and its disk: the ISO
 	# route's alone.
 	if [ "$route" != "iso" ] && { [ -n "$remote" ] || [ -n "$disk" ]; }; then
-		nh_warn "--remote and --disk are ignored: $name's install ($route) has no installer and no disk to pick"
+		nh_warn "--remote and --disk are ignored: $name's install ($route) reaches no installer over ssh and has no disk to pick"
 	fi
 
 	# Preflight, ahead of every route and therefore ahead of any disk or

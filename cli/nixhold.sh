@@ -100,7 +100,7 @@ Operator:
   operator check                    Open the fleet key over every committed route.
 
 Framework:
-  iso [--flash <device>]            Build (and write) the fleet installer image.
+  iso [--flash <device> | --wsl]    Build a fleet installer image: the ISO (and write it), or WSL's.
   service new <name>                Scaffold a service module.
   lint [--strict]                   Convention + invariant checks.
 EOF

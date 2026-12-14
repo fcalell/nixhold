@@ -1,12 +1,13 @@
 # Operator lifecycle
 
 Prereq: Nix on whatever machine you start from. Once a fleet
-exists, the installer ISO is itself a sufficient operator seat.
+exists, either fleet installer image is itself a sufficient operator
+seat.
 
 | Event | Flow |
 |---|---|
 | L1 fork | `nix flake init -t github:fcalell/nixhold` → fill identity (+ `layout.repoUrl`) → `nixhold host add`. The operator identity is generated on first need (see "Operator routes"); there is no init step. A fleet that wants the token route commits its `age1fido2-hmac1…` line into `keys/operator.pub` before that first `host add`, and then nothing is generated — the fleet already has a route |
-| L2 first host | `nixhold host add [<name>]` — the walk: name, profile, arch (defaulted from the machine when it is the target), networks only when the fleet declares more than one, public address only when an internet network exists, stateVersion defaulted from the pinned inputs; entry written to `layout.hostsFile`, then the fleet's one-time artifacts: the operator identity when `keys/operator.pub` is empty, the fleet key when `keys/fleet.key.age` is missing, and the framework secrets minted (`identity` — its pubkey printed with every forge the fleet's repositories name, and seeded into `keys/login.pub` — and `password`, the hash of the passphrase the identity was wrapped with a moment before, from the same prompt) alongside any required-missing one. Everything generated is committed, then "install now?" — this machine (on the ISO, or a Mac), a WSL host's tarball (on Linux), over ssh to an address, or later |
+| L2 first host | `nixhold host add [<name>]` — the walk: name, profile, arch (defaulted from the machine when it is the target), networks only when the fleet declares more than one, public address only when an internet network exists, stateVersion defaulted from the pinned inputs; entry written to `layout.hostsFile`, then the fleet's one-time artifacts: the operator identity when `keys/operator.pub` is empty, the fleet key when `keys/fleet.key.age` is missing, and the framework secrets minted (`identity` — its pubkey printed with every forge the fleet's repositories name, and seeded into `keys/login.pub` — and `password`, the hash of the passphrase the identity was wrapped with a moment before, from the same prompt) alongside any required-missing one. Everything generated is committed, then "install now?" — this machine (on the ISO, a Mac, or the WSL installer), over ssh to an address, or later |
 | L2b later host | The same walk, and that is all of it: nothing is minted and nothing is rekeyed. `identity` and `password` are fleet-scoped and already provisioned, the fleet key already opens every ciphertext, and the new machine gets that key at install. A host joins with no forge step, no new password and no route prompt |
 | L3 NixOS host | On-prem: boot the fleet ISO on the target, `nixhold host install` → the operator route → "new host…" runs the add walk and installs in place. From another machine: boot the fleet ISO on the target, then `nixhold host add <name>` and answer "over ssh" with its address (scripted: `--install root@<ip>`); the target is the fleet ISO, which carries git, nix and disko and pins the forge, so it clones and builds the fleet itself (see "Where a host is built") |
 | L3d darwin host | On the Mac itself: name the account after `identity.username`, install Command Line Tools and vanilla multi-user Nix, then `nix run github:fcalell/nixhold#nixhold -- host install <mac>`. With no fleet checkout yet, `--repo <owner/repo> --keys <dir>` — the directory holding `identity.age`, and `operator.age` when the fleet keeps one, copied from any checkout or the safekeeping copy — clones with the `identity` key first, so a wiped Mac needs one operator route and nothing else; the run then continues on the CLI that checkout pins, so the typed `github:` url bootstraps rather than decides the version (see "The installing CLI is the fleet's"). Preflight, `/etc/nixhold/fleet.key` written, the Mac's live ssh host pubkey recorded, first switch, secrets verified — one command (see CLI) |
@@ -45,7 +46,7 @@ copy of the private half to put back, and does not need one.
 
 **The forge is pinned too.** Both baselines pin github.com's
 published SSH host keys in `programs.ssh.knownHosts` — the same
-keys the installer ISO bakes — so the repositories module's first
+keys both installer images bake — so the repositories module's first
 clone on a fresh host is a check against a committed key, not a
 trust-on-first-use accept. Other forges are the operator's to pin.
 
