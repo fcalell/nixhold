@@ -27,13 +27,14 @@ nh_fleet_view() {
 	fi
 	fleet="$(nh_fleet_root)" || return 1
 	# `profile` and `modules` are module values, not data — project the
-	# host entries down to what is serialisable. `null` = the set is
-	# empty; the darwin set is tried only then, so a mixed fleet costs
-	# one eval.
+	# host entries down to what is serialisable. The layout is one value
+	# for the whole fleet, read here so a path lookup costs no eval.
+	# `null` = the set is empty; the darwin set is tried only then, so a
+	# mixed fleet costs one eval.
 	for set in nixosConfigurations darwinConfigurations; do
 		json="$(nix eval --json --no-warn-dirty "$fleet#$set" --apply '
       cs:
-      let f = (builtins.head (builtins.attrValues cs)).config.nixhold.fleet;
+      let c = (builtins.head (builtins.attrValues cs)).config; f = c.nixhold.fleet;
       in if cs == { } then null else {
         hosts = builtins.mapAttrs (n: h: {
           inherit (h) arch networks disk serial publicIp publicFqdn;
@@ -46,6 +47,7 @@ nh_fleet_view() {
         inherit (f) network;
         address = f.derived.address;
         machineOf = builtins.mapAttrs (_: g: g.machine) f.derived.guests;
+        layout = c.nixhold.layout;
       }')" || return 1
 		if [ "$json" != "null" ]; then
 			printf '%s' "$json" >"$memo" || return 1
@@ -337,17 +339,10 @@ nh_deploy_addr() {
     | (.[$ts] // (to_entries | map(select(.value != null)) | .[0].value)) // empty'
 }
 
-# nh_layout <key> — nixhold.layout.<key> as JSON, read through any
-# host (mkFleet sets layout uniformly).
+# nh_layout <key> — nixhold.layout.<key> as JSON, from the fleet view
+# (mkFleet sets layout uniformly).
 nh_layout() {
-	local key="$1" first platform
-	first="$(nh_hosts 2>/dev/null | head -n1)" || first=""
-	if [ -z "$first" ]; then
-		nh_err "fleet has no hosts yet — layout cannot be probed"
-		return 1
-	fi
-	platform="${first##* }"
-	nh_host_eval "${first%% *}" "$platform" "nixhold.layout.$key"
+	nh_fleet_view | jq -c --arg k "$1" '.layout[$k]'
 }
 
 # nh_tty — true when the operator can be asked something.

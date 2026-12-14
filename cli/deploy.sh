@@ -46,6 +46,7 @@
 . "$NIXHOLD_LIB_ROOT/deploy-android.sh"
 
 cmd_deploy() {
+	local -a argv=("$@")
 	local names=() mode="switch" mode_given=0 dry_run=0 target="" all=0
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
@@ -97,6 +98,9 @@ EOF
 	local root
 	root="$(nh_fleet_root)" || return 1
 	nh_checkout_sync "$root" || return 1
+	# The deploy runs on the CLI the synced checkout pins, not the one
+	# installed here, which moves only when a deploy succeeds.
+	nh_reexec_at_fleet_pin "$root" deploy "${argv[@]+"${argv[@]}"}"
 
 	if [ "$all" -eq 1 ]; then
 		if [ "${#names[@]}" -gt 0 ]; then

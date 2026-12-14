@@ -153,9 +153,11 @@ nh_clone_fleet() {
 # re-exports the framework's own `apps` (lib/mkFleet.nix), so its
 # pinned CLI is one `nix run` away.
 #
-# Only after a clone this process made: a steady-state run is already
-# on its fleet's pin, and a dev run out of a framework checkout must
-# not be silently swapped for the fleet's. A child rather than `exec`,
+# Install and `host add` call it only after a clone this process made;
+# `update` and `deploy` after every checkout sync, because a pull that
+# moves the pin leaves the installed CLI behind until a deploy succeeds.
+# A dev run out of a framework checkout is never swapped for the
+# fleet's (no `$NIXHOLD_SELF`). A child rather than `exec`,
 # because the dispatcher's EXIT trap owns the scratch root and `exec`
 # would leave the plaintext in it behind.
 #
@@ -172,8 +174,6 @@ nh_reexec_at_fleet_pin() {
 	shift
 	local -a argv=("$@")
 	[ "${#argv[@]}" -gt 0 ] || argv=("${_NH_ARGV[@]}")
-	[ -z "${NIXHOLD_REEXEC:-}" ] || return 0
-	nh_cloned_this_process || return 0
 	# Sources run directly have no package path to compare, so there is
 	# nothing to be stale against.
 	[ -n "${NIXHOLD_SELF:-}" ] || return 0

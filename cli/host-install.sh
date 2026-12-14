@@ -1320,7 +1320,9 @@ EOF
 	root="$(nh_fleet_root)" || return 2
 	# Before any prompt and any write: if this run cloned the checkout,
 	# the CLI that finishes the install is the one that checkout pins.
-	nh_reexec_at_fleet_pin "$root"
+	if nh_cloned_this_process; then
+		nh_reexec_at_fleet_pin "$root"
+	fi
 	# Then the checkout meets the forge, before the roster is read and
 	# before the install's own commit, which then lands on the forge's
 	# tip and pushes as a fast-forward. --yes asks nothing, so a refusal

@@ -148,9 +148,11 @@ Notable shapes:
   flake, and `path:` would copy all of it (`.git`, every `result`
   symlink) into the store a second time. The image's copy is
   a bootstrap: route, clone, hand over.
-  - Only after a clone this process made, and only when the store
-    paths differ. The gate compares `$NIXHOLD_SELF` with the
-    checkout's own `packages.<system>.nixhold`, so it measures the
+  - For an install, only after a clone this process made; for
+    `update` and `deploy`, after every checkout sync (below). Either
+    way only when the store paths differ. The gate compares
+    `$NIXHOLD_SELF` with the checkout's own
+    `packages.<system>.nixhold`, so it measures the
     derivation, not the revision. A fleet follows its own nixpkgs
     into the framework, which makes the fleet's CLI a different
     build from `nix run github:fcalell/nixhold#nixhold` even at the
@@ -168,12 +170,24 @@ Notable shapes:
   - As a **child**, not `exec`: the dispatcher's EXIT trap owns the
     scratch root, and `exec` would leave the plaintext it holds on
     disk. The child's exit status is the run's.
-  - `$NIXHOLD_REEXEC` is the loop guard; `$NIXHOLD_BOOTSTRAPPED`
-    carries "this checkout was cloned into the framework's default
+  - `$NIXHOLD_REEXEC` marks the child. No guard is needed against a
+    loop: the child is the pinned path, so its own check finds
+    nothing to hand over, and a pin the run itself moves (`update`
+    moving the framework input) still hands its deploy over.
+    `$NIXHOLD_BOOTSTRAPPED` carries "this checkout was cloned into the framework's default
     directory" across the handover, so the child still relocates it
     to the host's `fleetDir`.
   - The operator's route opens once per process, so the handover
     costs one more touch (or passphrase) right after the clone.
+  - `update` and `deploy` hand over too, right after their checkout
+    sync: a pull that moves the pin moves the fleet's CLI, while the
+    one installed on the machine moves only when a deploy succeeds,
+    so a fix to either verb would otherwise never reach the machine
+    whose deploy needs it. The check costs one evaluation (about 2
+    s). `update` passes the HEAD it found before its pull as
+    `$NIXHOLD_UPDATE_HEAD_BEFORE`, so the child still sees what the
+    pull brought; the deploy that `update` ends with checks again,
+    because the update may have moved the framework input itself.
 - **Both install paths build into the target store.** The ISO's
   `/nix/store` is an overlay whose writable layer is an *unsized*
   tmpfs (`iso-image.nix`: `options = [ "mode=0755" ]`), so it is
@@ -487,7 +501,10 @@ subject `flake: update <what>` naming what moved (inputs, pins, or
 both): they are generated files, and `deploy` builds from a pushed
 commit, so the hand-off finds a clean HEAD and pushes it.
 
-**The eval gate.** One `nix eval` per host per side, reading three
+**The eval gate.** One `nix eval` per host per side, the hosts of a
+side in parallel: as many at once as the machine has cores and as
+its free memory holds at one full evaluation's measured peak each
+(`update.sh`). Each reads three
 things off the configuration: `system.build.toplevel.drvPath`,
 `config.warnings`, and the spine versions (NixOS: kernel, systemd,
 glibc, openssh; darwin: openssh, nix — the list is data at the top

@@ -72,6 +72,9 @@ cmd_update() {
 
 	local head_before="" head_after=""
 	nh_update_pull "$root" || return 1
+	# The rest runs on the CLI the pulled checkout pins, which still has
+	# to know what the pull brought.
+	NIXHOLD_UPDATE_HEAD_BEFORE="$_NH_UPDATE_HEAD_BEFORE" nh_reexec_at_fleet_pin "$root"
 	head_after="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
 	head_before="$_NH_UPDATE_HEAD_BEFORE"
 
@@ -266,22 +269,17 @@ nh_update_commit_files() {
 	printf '%s' "$out"
 }
 
-# nh_update_probe <root> <host> <platform> <out.json> — one eval per
-# host: the toplevel drvPath (the instantiation is the check), the
-# warnings, the spine. Evaluating instantiates without building, so
-# a linux host probes fine from a Mac. Non-zero with nix's error on
-# stderr.
+# nh_update_probe <root> <host> <platform> <installed> <out.json> — one
+# eval per host: the toplevel drvPath (the instantiation is the check),
+# the warnings, the spine. Evaluating instantiates without building, so
+# a linux host probes fine from a Mac. <installed> is nh_host_installed's
+# answer: a host not installed yet cannot instantiate on any machine,
+# so its warnings and spine still evaluate (neither forces `assertions`)
+# and `drv` is null. Non-zero with nix's error on stderr.
 nh_update_probe() {
-	local root="$1" host="$2" platform="$3" out="$4" set spine installed product
+	local root="$1" host="$2" platform="$3" installed="$4" out="$5" set spine product
 	set="$(nh_config_set "$platform")" || return 1
 	product="toplevel"
-	# A host not installed yet cannot instantiate on any machine: its
-	# warnings and spine still evaluate (neither forces `assertions`),
-	# and `drv` is null.
-	installed="$(nh_host_installed "$host" "$platform")" || {
-		nh_err "could not resolve the fleet's keys directory to tell whether $host is installed"
-		return 1
-	}
 	case "$platform" in
 		nixos)
 			spine="$NH_SPINE_NIXOS"
@@ -301,27 +299,81 @@ nh_update_probe() {
   }" >"$out"
 }
 
+# One full host evaluation peaks near 1 GB resident: a NixOS desktop
+# at 985 MB and a nix-darwin Mac at 761 MB, measured with nix 2.34.
+NH_EVAL_PEAK_KB=1048576
+
+# nh_update_jobs — how many probes run at once: the cores, capped by
+# how many evaluation peaks the free memory holds, and at least one.
+nh_update_jobs() {
+	local cores free_kb jobs
+	cores="$(nproc)"
+	case "$(uname -s)" in
+		Darwin)
+			free_kb="$(vm_stat | awk '
+        /page size of/ { ps = $8 }
+        /^Pages (free|inactive|speculative)/ { gsub(/\./, "", $NF); n += $NF }
+        END { print int(n * ps / 1024) }')"
+			;;
+		*)
+			free_kb="$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)"
+			;;
+	esac
+	jobs=$((free_kb / NH_EVAL_PEAK_KB))
+	[ "$jobs" -le "$cores" ] || jobs="$cores"
+	[ "$jobs" -ge 1 ] || jobs=1
+	printf '%s' "$jobs"
+}
+
 # nh_update_eval <root> <tmp> <side> — probe every host into
-# <tmp>/<side>.<host>.json; side is before|after. Every host is
-# probed even after one fails, so one run names them all.
+# <tmp>/<side>.<host>.json; side is before|after. The probes run in
+# parallel, nh_update_jobs at a time, each leaving its exit status in
+# <tmp>/<side>.<host>.rc; the results are reported in roster order
+# once every probe is done. Every host is probed even after one fails,
+# so one run names them all.
 nh_update_eval() {
-	local root="$1" tmp="$2" side="$3" line host platform rc=0
+	local root="$1" tmp="$2" side="$3" line jobs running=0 rc=0 i
+	local -a hosts=() platforms=() installed=()
 	while IFS= read -r line; do
-		host="${line%% *}"
-		platform="${line##* }"
-		[ -n "$host" ] || continue
-		if nh_update_probe "$root" "$host" "$platform" "$tmp/$side.$host.json" 2>"$tmp/$side.$host.err"; then
-			if jq -e '.drv == null' "$tmp/$side.$host.json" >/dev/null; then
-				nh_info "  $host evaluates (not installed yet: no host key committed, so not instantiated)"
+		[ -n "${line%% *}" ] || continue
+		hosts+=("${line%% *}")
+		platforms+=("${line##* }")
+		installed+=("$(nh_host_installed "${line%% *}" "${line##* }")") || {
+			nh_err "could not resolve the fleet's keys directory to tell whether ${line%% *} is installed"
+			return 1
+		}
+	done < <(nh_hosts)
+	jobs="$(nh_update_jobs)"
+	for i in "${!hosts[@]}"; do
+		if [ "$running" -ge "$jobs" ]; then
+			wait -n
+			running=$((running - 1))
+		fi
+		{
+			local status=0
+			nh_update_probe "$root" "${hosts[$i]}" "${platforms[$i]}" "${installed[$i]}" \
+				"$tmp/$side.${hosts[$i]}.json" 2>"$tmp/$side.${hosts[$i]}.err" || status=$?
+			printf '%s' "$status" >"$tmp/$side.${hosts[$i]}.rc"
+		} &
+		running=$((running + 1))
+	done
+	wait
+	for i in "${!hosts[@]}"; do
+		if [ ! -f "$tmp/$side.${hosts[$i]}.rc" ]; then
+			nh_err "${hosts[$i]}: its probe was killed before it finished"
+			rc=1
+		elif [ "$(cat "$tmp/$side.${hosts[$i]}.rc")" = 0 ]; then
+			if jq -e '.drv == null' "$tmp/$side.${hosts[$i]}.json" >/dev/null; then
+				nh_info "  ${hosts[$i]} evaluates (not installed yet: no host key committed, so not instantiated)"
 			else
-				nh_info "  $host evaluates"
+				nh_info "  ${hosts[$i]} evaluates"
 			fi
 		else
-			nh_err "$host does not evaluate:"
-			sed 's/^/    /' "$tmp/$side.$host.err" >&2
+			nh_err "${hosts[$i]} does not evaluate:"
+			sed 's/^/    /' "$tmp/$side.${hosts[$i]}.err" >&2
 			rc=1
 		fi
-	done < <(nh_hosts)
+	done
 	return "$rc"
 }
 
@@ -365,6 +417,8 @@ nh_update_report() {
 # case.
 # No upstream (or no git at all) is legitimate for a local-only
 # fleet: warn and let the flake update proceed.
+# HEAD before the pull is the one a parent CLI found, when this run was
+# handed over after its pull ($NIXHOLD_UPDATE_HEAD_BEFORE).
 _NH_UPDATE_HEAD_BEFORE=""
 nh_update_pull() {
 	local root="$1"
@@ -373,7 +427,7 @@ nh_update_pull() {
 		nh_warn "$root is not a git checkout — skipping pull"
 		return 0
 	fi
-	_NH_UPDATE_HEAD_BEFORE="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
+	_NH_UPDATE_HEAD_BEFORE="${NIXHOLD_UPDATE_HEAD_BEFORE:-$(git -C "$root" rev-parse HEAD 2>/dev/null || true)}"
 	if ! git -C "$root" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
 		nh_warn "no upstream for the current branch — skipping pull"
 		return 0

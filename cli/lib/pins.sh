@@ -3,16 +3,19 @@
 # and unioned by name; a pin's file is re-rooted from the flake's
 # store copy to the worktree, since `update` writes it there.
 
-# nh_host_pins <host> <platform> — the host's declarations as JSON:
+# nh_platform_pins <platform> — the declarations of every host of
+# <platform>, one JSON object per host per line:
 # { <name>: { file, latest, manifest } }, `file` as the store path
-# string the option evaluates to. `value` is never read here: the
+# string the option evaluates to. One eval for all of them: most of a
+# per-host eval is loading the flake. `value` is never read here: the
 # declaration must evaluate before the file exists.
-nh_host_pins() {
-	local host="$1" platform="$2" root set
+nh_platform_pins() {
+	local platform="$1" root set
 	root="$(nh_fleet_root)" || return 1
 	set="$(nh_config_set "$platform")" || return 1
-	nix eval --json --no-warn-dirty "$root#$set.$host" --apply '
-    h: builtins.mapAttrs (_: p: { file = toString p.file; inherit (p) latest manifest; }) h.config.nixhold.pins'
+	nix eval --json --no-warn-dirty "$root#$set" --apply '
+    cs: map (h: builtins.mapAttrs (_: p: { file = toString p.file; inherit (p) latest manifest; })
+      h.config.nixhold.pins) (builtins.attrValues cs)' | jq -c '.[]'
 }
 
 # nh_fleet_pins — every host's declarations unioned by name, memoised
@@ -20,7 +23,7 @@ nh_host_pins() {
 # name is declared with different fields on two hosts: the file is
 # one, so the declaration must be.
 nh_fleet_pins() {
-	local root memo line host platform decls conflicts
+	local root memo platforms platform decls conflicts
 	root="$(nh_tmp_root)" || return 1
 	memo="$root/pins.json"
 	if [ -s "$memo" ]; then
@@ -29,16 +32,13 @@ nh_fleet_pins() {
 	fi
 	decls="$root/pins.hosts.json"
 	: >"$decls"
-	while IFS= read -r line; do
-		host="${line%% *}"
-		platform="${line##* }"
-		[ -n "$host" ] || continue
-		nh_host_pins "$host" "$platform" >>"$decls" || {
-			nh_err "could not read nixhold.pins of $host"
+	platforms="$(nh_hosts | cut -d' ' -f2 | sort -u)" || return 1
+	for platform in $platforms; do
+		nh_platform_pins "$platform" >>"$decls" || {
+			nh_err "could not read nixhold.pins of the $platform hosts"
 			return 1
 		}
-		printf '\n' >>"$decls"
-	done < <(nh_hosts)
+	done
 	conflicts="$(jq -s -r '
     [ .[] | to_entries[] ] | group_by(.key)
     | map(select((map(.value) | unique | length) > 1) | .[0].key) | .[]' "$decls")"
