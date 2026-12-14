@@ -92,6 +92,21 @@ nh_host_platform() {
 	printf '%s' "$p"
 }
 
+# nh_host_installed <host> <platform> — "true" once the install has
+# committed keys/hosts/<host>.pub, which it does beside every required
+# secret it provisions and the hardware report it writes; "false"
+# before. An Android host runs no sshd and has no key: always "true".
+# Non-zero when the keys directory cannot be resolved.
+nh_host_installed() {
+	local host="$1" platform="$2" keys_dir
+	if [ "$platform" = "android" ]; then
+		printf true
+		return 0
+	fi
+	keys_dir="$(nh_worktree_keys_dir)" || return 2
+	if [ -e "$keys_dir/hosts/$host.pub" ]; then printf true; else printf false; fi
+}
+
 # nh_host_arch <host> — the host's system double.
 nh_host_arch() {
 	nh_fleet_view | jq -r --arg h "$1" '.hosts[$h].arch // empty'

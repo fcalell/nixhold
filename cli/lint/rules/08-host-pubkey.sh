@@ -11,9 +11,12 @@
 #
 # It is NOT a recipient of anything: host keys stopped being age
 # recipients with the fleet key, so a missing pubkey costs verification,
-# never decryption. Hence: warns in dev (a host installed before this,
-# or adopted from elsewhere), errors under --strict (the CI gate). The
-# fix is `nixhold host key <host>`, which records what the machine runs.
+# never decryption. Hence: warns in dev, errors under --strict (the CI
+# gate). A missing key means the host is not installed yet
+# (nh_host_installed, which the update gate and rule 06 read):
+# `nixhold host install` writes it. A machine running without one
+# (adopted from elsewhere) is fixed by `nixhold host key <host>`,
+# which records what it runs.
 #
 # The pre-fleet-key layout put this at keys/hosts/<host>/host.pub
 # beside an escrowed private half; a directory there is reported with

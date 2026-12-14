@@ -843,14 +843,20 @@ script each under `cli/lint/rules/`:
   at least one host. A `.recipients` file, a `secrets/shared/` or a
   `secrets/hosts/` directory is the pre-fleet-key layout — an
   error pointing at docs/procedures/migrate-fleet-key.md
-- every `required` secret has ciphertext committed
+- every `required` secret has ciphertext committed, except on a
+  NixOS or darwin host not installed yet (no committed
+  `keys/hosts/<host>.pub`): its install provisions every required
+  secret, so before it they are missing by design. An Android host
+  has no host key and is always checked
 - secret declaration invariants: `homePath` and `sshKey` only with
   `owner = "user"`; `unit` only on NixOS and never together with
   `homePath`/`sshKey`
 - every roster host has a tracked `keys/hosts/<host>.pub` (warn
   dev / error strict — an unpinned host is reachable only
   trust-on-first-use), and a tracked `.pub` for a host the roster
-  does not name is an error
+  does not name is an error. A NixOS or darwin host without one is
+  read as not installed yet, by the update gate and the
+  required-secret rule
 - `keys/login.pub` is tracked and non-empty (warn dev / error
   strict): an empty list means no host authorizes anyone and an
   ISO built from it boots unreachable. A fleet mid-bootstrap, with

@@ -272,15 +272,16 @@ nh_update_commit_files() {
 # a linux host probes fine from a Mac. Non-zero with nix's error on
 # stderr.
 nh_update_probe() {
-	local root="$1" host="$2" platform="$3" out="$4" set spine pre product
+	local root="$1" host="$2" platform="$3" out="$4" set spine installed product
 	set="$(nh_config_set "$platform")" || return 1
 	product="toplevel"
-	# A host with no committed key is pre-install: the install commits
-	# the key beside its tailnet key and, on the ISO route, its hardware
-	# report, so until then its toplevel cannot instantiate on any
-	# machine. Its warnings and spine still evaluate (neither forces
-	# `assertions`), and `drv` is null.
-	pre="h.config.nixhold.fleet.hostPubkey.\"$host\" == null"
+	# A host not installed yet cannot instantiate on any machine: its
+	# warnings and spine still evaluate (neither forces `assertions`),
+	# and `drv` is null.
+	installed="$(nh_host_installed "$host" "$platform")" || {
+		nh_err "could not resolve the fleet's keys directory to tell whether $host is installed"
+		return 1
+	}
 	case "$platform" in
 		nixos)
 			spine="$NH_SPINE_NIXOS"
@@ -290,12 +291,11 @@ nh_update_probe() {
 			;;
 		android)
 			spine="$NH_SPINE_ANDROID"
-			pre="false"
 			product="plan"
 			;;
 	esac
 	nix eval --json --no-warn-dirty "$root#$set.$host" --apply "h: {
-    drv = if $pre then null else h.config.system.build.$product.drvPath;
+    drv = if !$installed then null else h.config.system.build.$product.drvPath;
     warnings = h.config.warnings;
     spine = $spine;
   }" >"$out"
