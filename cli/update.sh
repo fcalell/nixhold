@@ -38,15 +38,6 @@ NH_SPINE_DARWIN='{
 # An Android host's plan holds APKs pinned by hash, which no input
 # moves: nothing to report, but the plan must still evaluate.
 NH_SPINE_ANDROID='{ }'
-# A NixOS host whose hardware report is declared and not yet written
-# is pre-install: the framework's own guard (modules/hardware) blocks
-# its build everywhere, so its toplevel cannot instantiate on any
-# machine. The gate still reads its warnings and spine — neither
-# forces `assertions` — and leaves `drv` null. Darwin has no report.
-NH_PREINSTALL_NIXOS='(h.config.nixhold.hardware.facterReport != null
-  && !builtins.pathExists h.config.nixhold.hardware.facterReport)'
-NH_PREINSTALL_DARWIN='false'
-
 cmd_update() {
 	local all=0
 	while [ "$#" -gt 0 ]; do
@@ -284,14 +275,18 @@ nh_update_probe() {
 	local root="$1" host="$2" platform="$3" out="$4" set spine pre product
 	set="$(nh_config_set "$platform")" || return 1
 	product="toplevel"
+	# A host with no committed key is pre-install: the install commits
+	# the key beside its tailnet key and, on the ISO route, its hardware
+	# report, so until then its toplevel cannot instantiate on any
+	# machine. Its warnings and spine still evaluate (neither forces
+	# `assertions`), and `drv` is null.
+	pre="h.config.nixhold.fleet.hostPubkey.\"$host\" == null"
 	case "$platform" in
 		nixos)
 			spine="$NH_SPINE_NIXOS"
-			pre="$NH_PREINSTALL_NIXOS"
 			;;
 		darwin)
 			spine="$NH_SPINE_DARWIN"
-			pre="$NH_PREINSTALL_DARWIN"
 			;;
 		android)
 			spine="$NH_SPINE_ANDROID"
@@ -317,7 +312,7 @@ nh_update_eval() {
 		[ -n "$host" ] || continue
 		if nh_update_probe "$root" "$host" "$platform" "$tmp/$side.$host.json" 2>"$tmp/$side.$host.err"; then
 			if jq -e '.drv == null' "$tmp/$side.$host.json" >/dev/null; then
-				nh_info "  $host evaluates (not installed yet: no hardware report, so not instantiated)"
+				nh_info "  $host evaluates (not installed yet: no host key committed, so not instantiated)"
 			else
 				nh_info "  $host evaluates"
 			fi

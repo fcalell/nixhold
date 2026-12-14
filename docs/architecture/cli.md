@@ -493,11 +493,13 @@ things off the configuration: `system.build.toplevel.drvPath`,
 glibc, openssh; darwin: openssh, nix — the list is data at the top
 of `update.sh`). Evaluating instantiates without building, so the
 gate covers every host from any machine: a linux host's toplevel
-evaluates on a Mac in seconds. A NixOS host still waiting for its
-hardware report (the pre-install guard under "Hardware") cannot
-instantiate anywhere, so the gate reads its warnings and spine and
-skips its toplevel, and says so. What it catches is what is visible
-before boot — removed or renamed options, failed assertions, type
+evaluates on a Mac in seconds. A NixOS or darwin host with no
+committed `keys/hosts/<host>.pub` is not installed yet: the install
+commits that key beside what the host needs to instantiate (its
+tailnet key, and on the ISO route its hardware report), so until
+then the host cannot instantiate anywhere. The gate reads its
+warnings and spine, skips its toplevel, and says so. What it catches
+is what is visible before boot — removed or renamed options, failed assertions, type
 errors — and what it reports is the standard upstream signal for a
 breaking change: the warnings that appeared, the spine versions that
 moved. A kernel move ends the report with "reboot required", because
