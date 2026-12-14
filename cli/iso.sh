@@ -166,24 +166,25 @@ EOT
 # TMPDIR is where the builder installs the whole system before packing
 # it, and the file sits beside it: /var/tmp, on disk, not the /tmp
 # sudo would hand it, which a fleet host keeps in RAM
-# (boot.tmp.useTmpfs). `env`, since sudo resets the environment. The
-# file is created here, the operator's, before root writes it: the
-# builder's `pigz > <file>` keeps the owner of a file that exists, so
-# the operator can add it and remove it.
+# (boot.tmp.useTmpfs). `env`, since sudo resets the environment. Root
+# writes the file into a directory of the operator's, not straight into
+# /var/tmp: with fs.protected_regular, root may not open a file another
+# user owns in a sticky world-writable directory. The operator can then
+# read the file root made and remove it with its directory.
 nh_pack_wsl_installer() {
-	local builder="$1" tmp image
-	tmp="$(mktemp -p /var/tmp nixhold-installer.XXXXXX)" || {
-		nh_err "could not create a temporary file under /var/tmp"
+	local builder="$1" dir image
+	dir="$(mktemp -d -p /var/tmp nixhold-installer.XXXXXX)" || {
+		nh_err "could not create a temporary directory under /var/tmp"
 		return 1
 	}
 	nh_info "packing the image (the builder runs as root)"
-	if ! nh_sudo env TMPDIR=/var/tmp "$builder/bin/nixos-wsl-tarball-builder" "$tmp" ||
-		! image="$(nix store add --mode flat --name nixhold-installer.wsl "$tmp")"; then
-		rm -f "$tmp"
+	if ! nh_sudo env TMPDIR=/var/tmp "$builder/bin/nixos-wsl-tarball-builder" "$dir/image" ||
+		! image="$(nix store add --mode flat --name nixhold-installer.wsl "$dir/image")"; then
+		rm -rf "$dir"
 		nh_err "the WSL installer could not be packed into the store — see above"
 		return 1
 	fi
-	rm -f "$tmp"
+	rm -rf "$dir"
 	nh_ok "built $image"
 	nh_info "on Windows (WSL 2.4.4 or later), import it — this path or a copy of it — under the host's name, then install that host inside it:"
 	printf '       wsl --install --from-file %s --name <host>\n' "$image" >&2
