@@ -58,7 +58,6 @@
     alsa.enable = lib.mkDefault true;
     alsa.support32Bit = lib.mkDefault true;
     pulse.enable = lib.mkDefault true;
-    jack.enable = lib.mkDefault true;
     wireplumber.enable = lib.mkDefault true;
   };
 
@@ -94,5 +93,8 @@
   };
 
   # `libfido2`: the token route above.
-  environment.systemPackages = [ pkgs.libfido2 ];
+  environment.systemPackages = [
+    pkgs.libfido2
+    config.services.pipewire.package.jack
+  ];
 }
