@@ -77,7 +77,6 @@
             navidrome = ./modules/services/navidrome/nixos.nix;
             openssh = ./modules/services/openssh/nixos.nix;
             syncthing = ./modules/services/syncthing/nixos.nix;
-            taskchampion = ./modules/services/taskchampion/nixos.nix;
             tailscale = ./modules/services/tailscale/nixos.nix;
             vaultwarden = ./modules/services/vaultwarden/nixos.nix;
           };

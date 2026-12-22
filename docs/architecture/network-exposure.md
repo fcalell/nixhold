@@ -157,11 +157,11 @@ operator believes exposed that is simply not served. Multi-network
 exposure works by declaring endpoints on different networks.
 
 **Shipped HTTP services.** `vaultwarden` (Bitwarden backend, sqlite,
-`/vault`), `taskchampion` (taskwarrior 3.x replication, `/task`),
+`/vault`),
 `syncthing` (GUI at `/sync`, sync protocol on the tailscale
 interface) and `navidrome` (music server and Subsonic API, `/music`)
 ship as `nixhold.modules.services.nixos.*` beside openssh and
-tailscale, imported by the host that enables them. The four of them
+tailscale, imported by the host that enables them. The three of them
 and openssh are NixOS-only; tailscale is the one shipped service
 with both platform implementations. Each one declares its endpoint
 **whole except for `network`**: the backend port, the path prefix,
@@ -209,8 +209,7 @@ by the NixOS baseline, as caddy and the firewall are — the data is a
 service's, so a `desktopLinux` host that sets `backup.dir` publishes
 the same way a server does. The producer, its timer and the
 transport off the box stay the service's: vaultwarden's producer is
-nixpkgs' `backup-vaultwarden`, taskchampion's is its own oneshot
-(sqlite `.backup`, the rest `cp -r`), Navidrome's is its scheduler.
+nixpkgs' `backup-vaultwarden`, Navidrome's is its scheduler.
 A fleet-local service publishes the same record, which is the
 plugin seam in use.
 

@@ -121,8 +121,7 @@ with a `DeviceAllow` for a GPU, `MemoryDenyWriteExecute = false` for
 a JIT, `ReadWritePaths` for a directory written outside the state
 directory, `CAP_DAC_READ_SEARCH` in the bounding set for a copier
 reading a directory closed to root's own uid. The framework's own
-oneshots (`tailscale-caddy-cert`, `caddy-tls-reload`,
-`backup-taskchampion`) take it; nixpkgs-owned units keep nixpkgs'
+oneshots (`tailscale-caddy-cert`, `caddy-tls-reload`) take it; nixpkgs-owned units keep nixpkgs'
 hardening. A unit whose sandbox is a second copy of the block is the
 failure the set exists to end, and lint rule `14-service-hardening`
 reports every unit defined outside nixpkgs that runs a command and
@@ -136,10 +135,7 @@ another uid's files say. A copier or fetcher therefore either runs
 as the owning user (`tailscale-caddy-cert` is `User = caddy`, and
 tailscaled issues the node cert to that uid through
 `services.tailscale.permitCertUid`) or names the capabilities it
-needs, each with its reason (`backup-taskchampion` reads a
-`DynamicUser`'s state directory with `CAP_DAC_READ_SEARCH` and
-`CAP_DAC_OVERRIDE`, and hands the `-shm` sqlite creates back to the
-database's owner with `CAP_CHOWN`). Capabilities are not the whole
+needs, each with its reason. Capabilities are not the whole
 grant: `SystemCallFilter` drops `@privileged`, and a filtered
 syscall is SIGSYS rather than EPERM, so a unit that keeps a
 capability out of that group adds the group back (`@chown` beside

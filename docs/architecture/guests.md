@@ -131,7 +131,7 @@ into a guest with any grant, since a container has no udev and
 libudev reads the database there. The unit of a grant is the card,
 never a jack: a card with several outputs is one owner's, and the
 other side reaches an output through a pipewire socket the owner
-exposes, the same shape as the assistant's socket door to caddy. A
+exposes, the same shape as a socket backend exposed to caddy. A
 guest's own unit that names a device in its hardening exceptions
 (`DeviceAllow`) that the grant does not hold is a lint finding, so
 a guest cannot silently want what its machine never gave.

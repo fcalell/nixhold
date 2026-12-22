@@ -75,8 +75,8 @@ plan and applies it over adb.
 
 ### Services
 
-Shipped: OpenSSH (hardened), Tailscale, Syncthing, Vaultwarden,
-Navidrome and Taskchampion. `server` and the Linux workstations
+Shipped: OpenSSH (hardened), Tailscale, Syncthing, Vaultwarden and
+Navidrome. `server` and the Linux workstations
 enable OpenSSH and Tailscale. Add the others in a host module:
 
 ```nix
