@@ -105,10 +105,8 @@ violation that reaches a host):
 Structure decided, prose pending. Trigger for all of it: the first
 forker who is not the author.
 
-- **Framework README** — decide-and-jump in 60 seconds: audience
-  gate (non-audience: module-library authors; single-laptop users
-  are welcome), what-you-get, `nix flake init -t` pointer, project
-  status, concept links into `docs/`, a short comparison table.
+- **Framework README comparison** — a short table against the
+  alternatives, so a reader can decide in a minute.
 - **Template README** — the 30-minute path: a time-bounded contract
   ending at one host deployed and `nixhold deploy` working;
   cross-host wiring demoed *after* the 30 minutes. Becomes the

@@ -8,7 +8,7 @@ The framework. The personal fleet that dogfoods it is a separate repo (`~/nix/`)
 - Plain NixOS options are the API: a typed `nixhold.*` option is the publish, a `config` read is the subscribe.
 - No filesystem discovery in the framework eval. `mkFleet` consumes Nix values; only the CLI writes to layout paths.
 - Thin operator glue: a verb reads declared options, computes arguments, and invokes an underlying tool.
-- One operator, 1 to 10 hosts target scale. No multi-operator, no per-secret ACLs, no observability stack, no LUKS.
+- One operator, 1 to 10 hosts target scale. No multi-operator, no per-secret ACLs, no observability stack. LUKS only as the opt-in root encryption switch.
 - Architectural changes go through `docs/architecture` first. Draft the change, surface 2 to 4 decisions for the user, then edit the docs; implementation follows the agreed design.
 
 ## Layout
