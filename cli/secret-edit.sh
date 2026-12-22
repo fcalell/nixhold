@@ -303,10 +303,7 @@ nh_secret_provision() {
 				# re-running, since a wrap that already opens is left alone.
 				nh_operator_rewrap_identity >/dev/null || exit 1
 			elif [ -n "$generator" ]; then
-				# The generator is operator-declared config; run it in this
-				# already-isolated subshell rather than spawning an external
-				# interpreter (bash may not be on the CLI's runtime PATH).
-				{ eval "$generator"; } >"$tmp" || {
+				nh_eval_declared "$generator" >"$tmp" || {
 					nh_err "generator for $name failed — nothing encrypted"
 					exit 1
 				}

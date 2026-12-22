@@ -552,20 +552,20 @@ nh_fleet_key_install() {
 
 # nh_fleet_key_install_remote <target> <fleet-host> <keyfile> <publine>
 # — one snippet run by the target's shell: the private key arrives on
-# stdin and never touches an argv or a shared /tmp path we chose. The
-# recipient line is public, so it travels in the snippet itself. The
-# trap is the target's own cleanup — `set -e` means any failing step
-# would otherwise leave the plaintext key in its /tmp.
+# stdin, never touches an argv, and is staged where nh_scratch_base puts
+# it on the target. The recipient line is public, so it travels in the
+# snippet itself. The trap is the target's own cleanup — `set -e` means
+# any failing step would otherwise leave the plaintext key behind.
 nh_fleet_key_install_remote() {
 	local target="$1" host="${2:-}" key="$3" line="$4" script
 	# shellcheck disable=SC2016 # runs on the TARGET's shell, not ours
 	# `nh_rsudo` comes from nh_ssh_sudo's preamble, which has already
 	# consumed the password line off stdin — so the `cat` below reads the
 	# fleet key and nothing else.
-	script='
+	script="$(declare -f nh_scratch_base)"'
 set -eu
 umask 077
-t="$(mktemp)"
+t="$(mktemp "$(nh_scratch_base)/nixhold.XXXXXX")"
 trap '"'"'rm -f "$t" "$t.pub"'"'"' EXIT
 cat >"$t"
 printf '"'"'%s\n'"'"' '"$(printf '%q' "$line")"' >"$t.pub"

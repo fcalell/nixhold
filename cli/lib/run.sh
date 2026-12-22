@@ -272,23 +272,18 @@ nh_require_cmd() {
 # from command substitution: `d="$(nh_tmpdir …)"` runs in a subshell,
 # where an appended array — or a trap — would be thrown away.
 
-# nh_scratch_root_path — where the process scratch root lives (it may
-# not exist yet). $XDG_RUNTIME_DIR first: on a systemd login that is a
-# per-user 0700 tmpfs, wiped at logout and never written to a disk —
-# which is where plaintext host keys and unwrapped identities belong.
-# A session without one (a Mac, a bare `su`, cron), or a runtime dir
-# that is not a directory this uid owns, falls back to $TMPDIR/tmp,
-# where the 0700 + ownership checks below are the whole guarantee.
-#
-# `$$` is the CLI's pid even when read from a subshell, so every caller
-# — including the command substitutions in nh_tmpdir — agrees on the
-# path, and the dispatcher's single exit handler wipes exactly it.
-nh_scratch_root_path() {
-	local base="${TMPDIR:-/tmp}"
+nh_scratch_base() {
 	if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ]; then
-		base="$XDG_RUNTIME_DIR"
+		printf '%s' "$XDG_RUNTIME_DIR"
+	elif [ -d /dev/shm ] && [ -w /dev/shm ]; then
+		printf '%s' /dev/shm
+	else
+		printf '%s' "${TMPDIR:-/tmp}"
 	fi
-	printf '%s/nixhold-%s' "$base" "$$"
+}
+
+nh_scratch_root_path() {
+	printf '%s/nixhold-%s' "$(nh_scratch_base)" "$$"
 }
 
 nh_tmp_root() {
@@ -301,7 +296,7 @@ nh_tmp_root() {
 	# real directory, owned by this uid) or an entry we must refuse.
 	if ! mkdir "$root" 2>/dev/null; then
 		if [ -L "$root" ] || [ ! -d "$root" ] || [ ! -O "$root" ]; then
-			nh_err "cannot stage key material in $root — either its parent is not writable, or something already sits at that path that is not a directory of ours (remove it, or point \$TMPDIR elsewhere)"
+			nh_err "cannot stage key material in $root — either its parent is not writable, or something already sits at that path that is not a directory of ours (remove it and re-run)"
 			return 1
 		fi
 	fi
@@ -328,6 +323,15 @@ nh_tmpdir() {
 		return 1
 	}
 	printf '%s' "$d"
+}
+
+nh_eval_declared() {
+	local _nh_scratch
+	_nh_scratch="$(nh_tmpdir declared)" || return 1
+	(
+		export TMPDIR="$_nh_scratch"
+		eval "$1"
+	)
 }
 
 # nh_mark_cloned / nh_cloned_this_process — did THIS run clone the
@@ -486,7 +490,7 @@ nh_clone_key() {
 # nh_clone_ssh_command <key> — the ssh command git, and Nix's own git,
 # reach the forge with when the CLI holds the clone key. git re-splits
 # GIT_SSH_COMMAND through the shell, so the key path is quoted for it:
-# the scratch root lives under $XDG_RUNTIME_DIR or $TMPDIR, either of
+# the scratch root can live under $XDG_RUNTIME_DIR or $TMPDIR, either of
 # which is the operator's and may contain spaces. The timeouts are the
 # forge ssh blocks' (modules/repositories/default.nix).
 nh_clone_ssh_command() {

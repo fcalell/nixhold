@@ -56,13 +56,25 @@ key on its way to `/etc/nixhold`, a freshly minted ssh host key on
 its way to `/mnt/etc/ssh` — lives only under the one 0700 scratch
 root wiped on EXIT/INT/TERM/HUP; per-subshell traps are not used for
 cleanup, since bash resets them inside `( … )`. The root is
-`$XDG_RUNTIME_DIR/nixhold-$$` when `XDG_RUNTIME_DIR` is set — a
-per-user tmpfs, so nothing reaches a disk and nothing outlives the
-session — and `${TMPDIR:-/tmp}` otherwise (the ISO, a `sudo`
-session, a Mac). The NixOS baseline sets
-`boot.tmp.useTmpfs = mkDefault true` so the fallback is memory
-too, and a crashed verb cannot leave a key in a directory that
-survives a reboot. The token route stages nothing of its own: the
+`nixhold-$$`, keyed on the pid so every subshell agrees on it, under
+the first of these that is usable (`nh_scratch_base`):
+
+1. `$XDG_RUNTIME_DIR`, a per-user tmpfs gone at logout.
+2. `/dev/shm`, a tmpfs on every Linux: a `sudo` session, a bare `su`.
+3. `${TMPDIR:-/tmp}`: a Mac, which has neither. There the 0700 mode,
+   the ownership check and the wipe are the whole guarantee.
+
+So on Linux no staged key reaches a disk, whatever `/tmp` is. A
+secret's `generator` and `public.command` run with `TMPDIR` set to a
+directory under that root, so a plain `mktemp` in one of them is
+covered. The fleet key sent to a remote host is staged by the same
+rule on that host.
+
+`/tmp` therefore holds no keys, and the NixOS baseline keeps it on the
+disk, emptied at boot (`boot.tmp`, both `mkDefault`): agents and build
+tools fill it with scratch that would otherwise occupy memory.
+
+The token route stages nothing of its own: the
 private half never leaves the device, so the only plaintext a
 token-route verb handles is the secret it was asked to open.
 

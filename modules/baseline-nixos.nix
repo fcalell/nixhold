@@ -55,10 +55,8 @@
   # disko layout creates.
   boot.loader.systemd-boot.configurationLimit = lib.mkDefault 2;
 
-  # /tmp on a tmpfs, fleet-wide. The CLI stages plaintext key material
-  # under $XDG_RUNTIME_DIR when there is one and $TMPDIR otherwise, and
-  # so does anything else that reaches for a temp file — none of which
-  # should ever be written to a disk that outlives the boot. mkDefault:
-  # a host that builds closures too big for RAM sets it back to false.
-  boot.tmp.useTmpfs = lib.mkDefault true;
+  boot.tmp = {
+    useTmpfs = lib.mkDefault false;
+    cleanOnBoot = lib.mkDefault true;
+  };
 }

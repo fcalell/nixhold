@@ -164,9 +164,8 @@ EOT
 # under sudo into a temporary file, and the file is added to the store
 # as `nixhold-installer.wsl` — like the ISO, it holds only ciphertext.
 # TMPDIR is where the builder installs the whole system before packing
-# it, and the file sits beside it: /var/tmp, on disk, not the /tmp
-# sudo would hand it, which a fleet host keeps in RAM
-# (boot.tmp.useTmpfs). `env`, since sudo resets the environment. Root
+# it, and the file sits beside it: /var/tmp, on disk on every machine,
+# where /tmp may be in RAM. `env`, since sudo resets the environment. Root
 # writes the file into a directory of the operator's, not straight into
 # /var/tmp: with fs.protected_regular, root may not open a file another
 # user owns in a sticky world-writable directory. The operator can then

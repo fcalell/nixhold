@@ -408,11 +408,7 @@ nh_secret_public_write() {
 		return 1
 	fi
 	mkdir -p "$(dirname "$out")" || return 1
-	# Module-declared config, run in this process for the same reason a
-	# generator is: bash may not be on the CLI's runtime PATH. The
-	# plaintext arrives on stdin, so the command is never handed the path
-	# of the scratch buffer.
-	if ! { eval "$cmd"; } <"$plain" >"$out.tmp"; then
+	if ! nh_eval_declared "$cmd" <"$plain" >"$out.tmp"; then
 		rm -f "$out.tmp"
 		nh_err "deriving the public half of $name failed — $out NOT written"
 		return 1
